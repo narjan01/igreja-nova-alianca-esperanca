@@ -223,4 +223,7 @@ export interface ChurchNews {
   content: string;
   author?: string;
   featured?: boolean;
+  // Conteúdo permanente (ex.: células, juventude): não expira da home.
+  // Sem isso, notícia com mais de 30 dias sai automaticamente do site.
+  evergreen?: boolean;
 }

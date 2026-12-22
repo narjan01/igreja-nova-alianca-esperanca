@@ -86,35 +86,8 @@ Atos de justiça nascem de um coração transformado pela Cruz. Somos a voz e as
 
 export const DEFAULT_NEWS: ChurchNews[] = [
   {
-    id: 'noticia-local-1',
-    title: 'Vigília Revival: Noite de Avivamento e Clamor na Nova Aliança Esperança',
-    category: 'Avivamento',
-    badge: 'Destaque Local',
-    date: '2026-11-07',
-    image: 'https://storage.googleapis.com/media_files_prod/uploads/inchurch/None/image-1a245a88e872daf34b1c00ea91361e2f.jpg',
-    summary: 'Sábado, 07 de Novembro, das 22h às 05h no templo em Colinas do Sul / Gramame. Clamor contínuo pelo mover do Espírito Santo.',
-    content: `Baseada no chamado de Efésios 5:14 — "Desperta, tu que dormes, levanta-te dentre os mortos, e Cristo te iluminará!" —, a Igreja Nova Aliança Esperança realizará a grande Vigília Revival no próximo dia 07 de novembro de 2026.
-
-Será uma noite histórica de adoração ininterrupta, oração de intercessão, ministração da Palavra e clamor por um avivamento que alcance os quatro cantos de João Pessoa e da Paraíba.
-
-O encontro iniciará às 22h do sábado e seguirá até às 05h da manhã do domingo em nosso templo central (Rua Joaquim Monteiro da Franca, nº 457, Colinas do Sul). Convoque sua célula, convide sua família e venha com o coração aberto para viver o sobrenatural!`
-  },
-  {
-    id: 'noticia-local-2',
-    title: '🎈 Culto Kids Especial: Alegria e Ensino Bíblico para os Pequenos',
-    category: 'Ministério Infantil',
-    badge: 'Kids & Família',
-    date: '2026-10-31',
-    image: 'https://storage.googleapis.com/media_files_prod/uploads/inchurch/None/image-a86377319ca3768c6eec12f3b116d621.jpg',
-    summary: 'Tarde com louvor infantil, teatro, dinâmicas e brincadeiras no sábado, 31 de Outubro, às 15h em nosso templo.',
-    content: `A equipe do ministério infantil da Nova Aliança Esperança preparou uma programação imperdível para as crianças da nossa igreja e de toda a vizinhança.
-
-No sábado, 31 de outubro, das 15h às 18h, teremos o Culto Kids! Será uma tarde cheia de louvores alegres, histórias bíblicas interativas, oficinas, gincanas e um lanche especial.
-
-Acreditamos que discipular os pequenos desde a infância é construir alicerces firmes para toda a vida. Traga seus filhos, sobrinhos e netos!`
-  },
-  {
     id: 'noticia-local-3',
+    evergreen: true,
     title: 'Aliança Jovem João Pessoa: Conexão, Louvor e Palavra aos Sábados às 19h',
     category: 'Juventude',
     badge: 'Aliança Jovem',
@@ -129,6 +102,7 @@ Se você busca um lugar para se conectar com amigos de fé e crescer espiritualm
   },
   {
     id: 'noticia-local-4',
+    evergreen: true,
     title: 'Células nos Lares: Comunhão de Casa em Casa nos Bairros de JP',
     category: 'Células & Redes',
     badge: 'Comunidade Local',
@@ -142,6 +116,26 @@ Nas reuniões semanais das células, como a Célula Frutificar, os membros e vis
 Procure a liderança pastoral ou fale com um supervisor de rede para saber qual célula se reúne mais perto de você e comece a participar!`
   }
 ];
+
+const NEWS_MAX_AGE_DAYS = 30;
+
+/**
+ * Notícia de evento passado não fica em destaque para sempre:
+ * sai da home 30 dias depois da data, a menos que seja permanente
+ * (evergreen) ou ainda esteja no futuro.
+ */
+export const filterCurrentNews = (news: ChurchNews[], now = new Date()): ChurchNews[] => {
+  const cutoff = new Date(now);
+  cutoff.setDate(cutoff.getDate() - NEWS_MAX_AGE_DAYS);
+  return news
+    .filter((item) => {
+      if (item.evergreen) return true;
+      const date = new Date(`${item.date}T23:59:59`);
+      if (isNaN(date.getTime())) return true;
+      return date >= cutoff;
+    })
+    .sort((a, b) => b.date.localeCompare(a.date));
+};
 
 export class ChurchDataService {
   /**
@@ -190,24 +184,24 @@ export class ChurchDataService {
           .order('date', { ascending: false });
 
         if (!error && data && data.length > 0) {
-          localStorage.setItem('cached_church_news_v2', JSON.stringify(data));
-          return data as ChurchNews[];
+          localStorage.setItem('cached_church_news_v3', JSON.stringify(data));
+          return filterCurrentNews(data as ChurchNews[]);
         }
       } catch (e) {
         console.warn('Erro ao carregar notícias do Supabase:', e);
       }
     }
 
-    const cached = localStorage.getItem('cached_church_news_v2');
+    const cached = localStorage.getItem('cached_church_news_v3');
     if (cached) {
       try {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return filterCurrentNews(parsed);
       } catch {}
     }
 
-    localStorage.setItem('cached_church_news_v2', JSON.stringify(DEFAULT_NEWS));
-    return DEFAULT_NEWS;
+    localStorage.setItem('cached_church_news_v3', JSON.stringify(DEFAULT_NEWS));
+    return filterCurrentNews(DEFAULT_NEWS);
   }
 
   /**
@@ -218,8 +212,9 @@ export class ChurchDataService {
     const supabase = getSupabase();
     if (!supabase) return true;
     try {
-      await supabase.from('church_words').upsert(words);
-    } catch {}
+      const { error } = await supabase.from('church_words').upsert(words);
+      if (error) { console.error('Erro ao salvar palavras:', error); return false; }
+    } catch (e) { console.error('Falha ao salvar palavras:', e); return false; }
     return true;
   }
 
@@ -227,12 +222,13 @@ export class ChurchDataService {
    * Salva ou atualiza notícias
    */
   static async upsertNews(news: ChurchNews[]): Promise<boolean> {
-    localStorage.setItem('cached_church_news_v2', JSON.stringify(news));
+    localStorage.setItem('cached_church_news_v3', JSON.stringify(news));
     const supabase = getSupabase();
     if (!supabase) return true;
     try {
-      await supabase.from('church_news').upsert(news);
-    } catch {}
+      const { error } = await supabase.from('church_news').upsert(news);
+      if (error) { console.error('Erro ao salvar notícias:', error); return false; }
+    } catch (e) { console.error('Falha ao salvar notícias:', e); return false; }
     return true;
   }
 
@@ -249,8 +245,9 @@ export class ChurchDataService {
           .order('id', { ascending: false });
 
         if (!error && data && data.length > 0) {
-          localStorage.setItem('cached_church_events', JSON.stringify(data));
-          return data as ChurchEvent[];
+          const visible = (data as ChurchEvent[]).filter((ev) => ev.show_on_site !== false);
+          localStorage.setItem('cached_church_events', JSON.stringify(visible));
+          return visible;
         }
       } catch (e) {
         console.warn('Erro ao carregar eventos do Supabase:', e);
@@ -281,7 +278,6 @@ export class ChurchDataService {
           .order('full_name', { ascending: true });
 
         if (!error && data && data.length > 0) {
-          localStorage.setItem('cached_church_members', JSON.stringify(data));
           return data as ChurchMember[];
         }
       } catch (e) {
@@ -289,13 +285,7 @@ export class ChurchDataService {
       }
     }
 
-    // Fallback: cache local
-    const cached = localStorage.getItem('cached_church_members');
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch {}
-    }
+    // Sem cache local: dado pessoal de membro/célula não fica no aparelho.
 
     return [];
   }
@@ -313,7 +303,6 @@ export class ChurchDataService {
           .order('name', { ascending: true });
 
         if (!error && data && data.length > 0) {
-          localStorage.setItem('cached_church_cells', JSON.stringify(data));
           return data as ChurchCell[];
         }
       } catch (e) {
@@ -321,13 +310,7 @@ export class ChurchDataService {
       }
     }
 
-    // Fallback: cache local
-    const cached = localStorage.getItem('cached_church_cells');
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch {}
-    }
+    // Sem cache local: dado pessoal de membro/célula não fica no aparelho.
 
     return [];
   }
@@ -345,7 +328,6 @@ export class ChurchDataService {
         console.error('Erro ao fazer upsert de membros no Supabase:', error);
         return false;
       }
-      localStorage.setItem('cached_church_members', JSON.stringify(members));
       return true;
     } catch (e) {
       console.error('Falha no upsert de membros:', e);
@@ -366,7 +348,6 @@ export class ChurchDataService {
         console.error('Erro ao fazer upsert de células no Supabase:', error);
         return false;
       }
-      localStorage.setItem('cached_church_cells', JSON.stringify(cells));
       return true;
     } catch (e) {
       console.error('Falha no upsert de células:', e);

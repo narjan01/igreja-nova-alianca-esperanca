@@ -7,7 +7,7 @@ import os
 sys.stdout.reconfigure(encoding='utf-8')
 
 token = os.getenv("SUPABASE_ACCESS_TOKEN", "")
-project_ref = os.getenv("SUPABASE_PROJECT_REF", "yzfklvqyveugjlbissmq")
+project_ref = os.getenv("SUPABASE_PROJECT_REF", "")
 
 if not token:
     print("Aviso: Defina a variável SUPABASE_ACCESS_TOKEN para executar via API.")

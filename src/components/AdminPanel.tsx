@@ -33,7 +33,6 @@ interface AdminPanelProps {
   currentUser: AuthUser;
   onBackToSite: () => void;
   onLogout: () => void;
-  onSwitchUser?: (user: AuthUser) => void;
 }
 
 type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'integracoes';
@@ -41,8 +40,7 @@ type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'integracoes';
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   currentUser, 
   onBackToSite, 
-  onLogout,
-  onSwitchUser 
+  onLogout
 }) => {
   // Verificações de Permissão por Módulo
   const canAccessIgreja = AuthService.hasAccess(currentUser, 'igreja');

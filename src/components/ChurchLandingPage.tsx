@@ -48,6 +48,46 @@ const INSTAGRAM_URL = "https://www.instagram.com/novaaliancaesperancajp/";
 
 type TabType = 'inicio' | 'sobre' | 'missao' | 'pilares';
 
+// Programação fixa semanal da igreja local. Ela é exibida sempre,
+// independente de haver eventos especiais cadastrados na inChurch:
+// visitante nunca deve encontrar a seção de programação vazia.
+const WEEKLY_SCHEDULE = [
+  {
+    weekday: 0, // domingo
+    dayLabel: 'Domingo',
+    time: '18h',
+    title: 'Culto da Família',
+    description: 'Celebração principal da semana, com louvor, Palavra e comunhão para toda a família.',
+  },
+  {
+    weekday: 3, // quarta
+    dayLabel: 'Quarta-feira',
+    time: '19h30',
+    title: 'Quarta de Ensino',
+    description: 'Estudo e ensino das Escrituras para crescer com raízes profundas na Palavra.',
+  },
+  {
+    weekday: 6, // sábado
+    dayLabel: 'Sábado',
+    time: '19h',
+    title: 'Aliança Jovem',
+    description: 'Jovens e adolescentes conectados: louvor, Palavra e comunhão.',
+  },
+] as const;
+
+/** Próxima ocorrência (hoje, se ainda não passou do horário) de um dia da semana. */
+const nextOccurrenceLabel = (weekday: number, time: string): string => {
+  const [hour, minute = 0] = time.replace('h', ':').split(':').map(Number);
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute);
+  let addDays = (weekday - now.getDay() + 7) % 7;
+  if (addDays === 0 && next.getTime() <= now.getTime()) addDays = 7;
+  next.setDate(next.getDate() + addDays);
+  const formatted = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(next);
+  return addDays === 0 ? `hoje, ${formatted}` : formatted;
+};
+
+
 export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({ 
   onGoToAdmin 
 }) => {
@@ -220,6 +260,12 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
     }, 6000);
     return () => clearInterval(interval);
   }, [news.length, isNewsPaused, activeTab]);
+
+  useEffect(() => {
+    if (currentNewsSlide >= news.length && news.length > 0) {
+      setCurrentNewsSlide(0);
+    }
+  }, [news.length, currentNewsSlide]);
 
   const handlePrevNewsSlide = () => {
     setCurrentNewsSlide((prev) => (prev - 1 + news.length) % news.length);
@@ -763,6 +809,15 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                 <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
                 <p className="text-xs text-zinc-400">Carregando notícias da comunidade...</p>
               </div>
+            ) : !currentNewsItem ? (
+              <div className="py-12 text-center bg-zinc-900/40 rounded-3xl border border-zinc-800 space-y-2 px-4">
+                <Newspaper className="w-10 h-10 text-zinc-600 mx-auto" />
+                <h3 className="text-sm font-bold text-zinc-300">Nenhuma notícia nova no momento</h3>
+                <p className="text-xs text-zinc-500">
+                  A vida da igreja continua toda semana: confira a programação abaixo
+                  e acompanhe o Instagram @novaaliancaesperancajp.
+                </p>
+              </div>
             ) : currentNewsItem ? (
               <div className="space-y-4">
                 <div
@@ -879,13 +934,14 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
               <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-blue-500/10 text-sky-400 text-xs font-bold border border-blue-500/20">
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>Programação Oficial inChurch</span>
+                  <span>Toda semana, no mesmo lugar</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                   Programação Semanal & Cultos
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-400">
-                  Transição automática a cada 5 segundos. Exibição panorâmica 16:9 para visualizar a arte inteira.
+                  Cultos fixos toda semana no templo em Gramame / Colinas do Sul.
+                  Eventos especiais aparecem logo abaixo quando forem anunciados.
                 </p>
               </div>
 
@@ -911,18 +967,39 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
             </div>
 
             {/* Slide Grande de 1 Evento em Formato 16:9 */}
+            {/* Cultos fixos da semana — sempre visíveis */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {WEEKLY_SCHEDULE.map((item) => (
+                <div
+                  key={item.title}
+                  className="bg-zinc-900/60 border border-zinc-800 hover:border-sky-500/50 transition rounded-3xl p-5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-sky-400 text-[11px] font-bold border border-blue-500/20">
+                      <Calendar className="w-3 h-3" />
+                      {item.dayLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-sm font-black text-white">
+                      <Clock className="w-4 h-4 text-sky-400" />
+                      {item.time}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-black text-white">{item.title}</h3>
+                  <p className="text-xs text-zinc-400 leading-relaxed">{item.description}</p>
+                  <p className="text-[11px] font-semibold text-sky-400">
+                    Próximo: {nextOccurrenceLabel(item.weekday, item.time)} às {item.time}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Eventos especiais (inChurch), quando houver */}
             {loadingEvents ? (
-              <div className="py-24 text-center space-y-3 bg-zinc-900/40 rounded-3xl border border-zinc-800">
+              <div className="py-10 text-center space-y-3 bg-zinc-900/40 rounded-3xl border border-zinc-800">
                 <div className="w-8 h-8 border-2 border-sky-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                <p className="text-xs text-zinc-400">Carregando programação oficial da inChurch...</p>
+                <p className="text-xs text-zinc-400">Carregando eventos especiais...</p>
               </div>
-            ) : currentAndFutureEvents.length === 0 ? (
-              <div className="py-16 text-center bg-zinc-900/40 rounded-3xl border border-zinc-800 space-y-2">
-                <Calendar className="w-10 h-10 text-zinc-600 mx-auto" />
-                <h3 className="text-sm font-bold text-zinc-300">Nenhum evento futuro cadastrado no momento</h3>
-                <p className="text-xs text-zinc-500">Volte em breve para novas celebrações e encontros.</p>
-              </div>
-            ) : currentEvent ? (
+            ) : currentAndFutureEvents.length === 0 ? null : currentEvent ? (
               <div className="space-y-4">
                 
                 {/* Card Cinematográfico 16:9 (proporção widescreen sem corte 4:4) */}

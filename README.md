@@ -81,10 +81,14 @@ npm install --legacy-peer-deps
 
 3. **Crie seu arquivo `.env`:**
 ```env
-VITE_SUPABASE_URL=https://yzfklvqyveugjlbissmq.supabase.co
-VITE_SUPABASE_ANON_KEY=sb_publishable_TQjjlByEUZFuFkJ5NqLP9Q_ND6u4VOz
-INCHURCH_API_KEY=36e07f73-f366-498f-81a9-6c237e29d42d
-INCHURCH_API_SECRET=eyD00jqlxxMH5pk7l8UvdDsZSiMi2o8YA0jDCGMoTXg63JP1hjKnNmMFzpI673yB
+VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+VITE_SUPABASE_ANON_KEY=sua-anon-key-publica
+SUPABASE_URL=https://seu-projeto.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=somente-local-nunca-no-site
+INCHURCH_API_KEY=sua-chave-inchurch
+INCHURCH_API_SECRET=seu-segredo-inchurch
+CLOUDFLARE_API_TOKEN=seu-token-cloudflare
+CLOUDFLARE_ACCOUNT_ID=seu-account-id
 ```
 
 4. **Inicie o servidor de desenvolvimento:**
@@ -97,10 +101,10 @@ Acesse no navegador: `http://localhost:3000`
 
 ## 🗄️ Configuração do Banco de Dados no Supabase
 
-1. Acesse o seu painel do Supabase: [https://supabase.com/dashboard/project/yzfklvqyveugjlbissmq](https://supabase.com/dashboard/project/yzfklvqyveugjlbissmq)
+1. Acesse o seu painel do Supabase: [https://supabase.com/dashboard](https://supabase.com/dashboard)
 2. Vá em **SQL Editor** no menu lateral.
 3. Abra o arquivo [`supabase/schema.sql`](./supabase/schema.sql), copie todo o conteúdo e clique em **Run**.
-4. As tabelas `members`, `cells`, `cell_members` e `sync_status` serão criadas com índices e políticas de segurança (RLS).
+4. As tabelas serão criadas com RLS fechada: dados de membros/células só para liderança logada com cargo; público só lê eventos, palavras e notícias.
 
 ---
 
@@ -114,7 +118,19 @@ python scripts/sync_inchurch.py
 
 ---
 
-## 🔐 Senha Padrão de Acesso à Área Restrita
+## 🔐 Segurança e acesso ao painel
 
-* Senha master da liderança: `admin123`
-*(Permite acesso completo ao Painel de Membros, Células e Módulo Financeiro)*.
+- O login da área restrita é por **e-mail e senha pessoais** (Supabase Auth).
+  Não existe senha padrão, login offline nem senha escrita neste repositório.
+- O cargo de cada pessoa fica em `public.app_profiles` e é definido pelo
+  administrador. Sem cargo liberado, a conta não acessa o painel.
+- Dados pessoais (membros, células) são protegidos por RLS no banco:
+  visitante sem login não lê nem altera nada.
+- Segredos (inChurch, service role, Cloudflare) vivem só no `.env` local e
+  nas variáveis de ambiente do Cloudflare — **nunca** no código, no README
+  ou em tela do site. Qualquer segredo que já tenha aparecido no histórico
+  do Git deve ser considerado vazado e **rotacionado** no serviço de origem.
+- Correção aplicada em 22/12/2026: `supabase/security_fix_2026-12-22.sql`
+  (cria perfis, fecha a RLS e remove as políticas públicas antigas).
+  Ordem de aplicação: criar usuários no Supabase Auth → rodar o SQL →
+  cadastrar os perfis → publicar o site novo.

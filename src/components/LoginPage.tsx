@@ -25,7 +25,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier.trim() || !password.trim()) {
-      setError('Por favor, informe seu usuário ou e-mail e sua senha.');
+      setError('Por favor, informe seu e-mail e sua senha.');
       return;
     }
 
@@ -96,20 +96,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
           {/* Formulário de Login */}
           <form onSubmit={handleSubmit} className="space-y-4">
             
-            {/* Campo Usuário / E-mail */}
+            {/* Campo E-mail */}
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-zinc-300 block">
-                Usuário ou E-mail
+                E-mail da Liderança
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
                   <User className="w-4 h-4" />
                 </div>
                 <input
-                  type="text"
+                  type="email"
+                  autoComplete="email"
                   autoFocus
                   required
-                  placeholder="Digite seu usuário ou e-mail..."
+                  placeholder="seu-email@exemplo.com"
                   value={identifier}
                   onChange={(e) => {
                     setIdentifier(e.target.value);
@@ -132,7 +133,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
-                  placeholder="Digite sua senha..."
+                  placeholder="Digite sua senha..." autoComplete="current-password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
