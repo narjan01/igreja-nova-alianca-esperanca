@@ -107,6 +107,7 @@ export const NetworksManagement: React.FC<NetworksManagementProps> = ({ currentU
   }).filter((net) => selectedNetwork === 'all' || net.name === selectedNetwork);
 
   const totalAllowedCells = allowedNetworks.reduce((acc, n) => acc + n.cells.length, 0);
+  const isSupervisorOnly = currentUser.role === 'supervisor';
 
   return (
     <div className="space-y-6 animate-in fade-in">

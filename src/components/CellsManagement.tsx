@@ -1,5 +1,17 @@
+import React, { useState, useEffect } from 'react';
 import { ChurchCell, AuthUser } from '../types';
 import { ChurchDataService } from '../lib/churchDataService';
+import {
+  Users,
+  Home,
+  MapPin,
+  Phone,
+  ExternalLink,
+  Navigation,
+  Calendar,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
 
 interface CellsManagementProps {
   onBack?: () => void;
