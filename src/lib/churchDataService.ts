@@ -316,6 +316,27 @@ export class ChurchDataService {
   }
 
   /**
+   * Lista de membros por célula (mantida no painel; a inChurch não
+   * entrega o vínculo membro<->célula). O banco já restringe às
+   * células da pessoa logada.
+   */
+  static async getCellRoster(): Promise<{ cell_id: number; display_name: string; role: string }[]> {
+    const supabase = getSupabase();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('cell_roster')
+          .select('cell_id, display_name, role')
+          .order('display_name', { ascending: true });
+        if (!error && data) return data;
+      } catch (e) {
+        console.warn('Erro ao carregar lista das células:', e);
+      }
+    }
+    return [];
+  }
+
+  /**
    * Salva ou atualiza membros no Supabase
    */
   static async upsertMembers(members: ChurchMember[]): Promise<boolean> {
