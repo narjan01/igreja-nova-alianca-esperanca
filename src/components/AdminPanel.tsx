@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AuthUser, UserRole } from '../types';
 import { AuthService } from '../lib/authService';
 import { MembersManagement } from './MembersManagement';
+import { ErrorBoundary } from './ErrorBoundary';
 import { CellsManagement } from './CellsManagement';
 import { NetworksManagement } from './NetworksManagement';
 import { EventsManagement } from './EventsManagement';
@@ -343,24 +344,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         
         {/* MÓDULO 1: CONTROLE DA IGREJA */}
         {activeModule === 'igreja' && canAccessIgreja && (
+          <ErrorBoundary key={'igreja'} moduleName="Controle da Igreja">
           <div>
             {subTabIgreja === 'members' && <MembersManagement />}
             {subTabIgreja === 'events' && <EventsManagement />}
           </div>
+          </ErrorBoundary>
         )}
 
         {/* MÓDULO 2: CONTROLE DE REDES (Filtrado para Supervisors ou Geral para Admin) */}
         {activeModule === 'redes' && canAccessRedes && (
+          <ErrorBoundary key={'redes'} moduleName="Controle de Redes">
           <NetworksManagement currentUser={currentUser} />
+          </ErrorBoundary>
         )}
 
         {/* MÓDULO 3: CONTROLE DE CÉLULAS */}
         {activeModule === 'celulas' && canAccessCelulas && (
+          <ErrorBoundary key={'celulas'} moduleName="Controle de Células">
           <CellsManagement currentUser={currentUser} />
+          </ErrorBoundary>
         )}
 
         {/* MÓDULO 4: MINISTÉRIO DE LOUVOR */}
         {activeModule === 'louvor' && canAccessLouvor && (
+          <ErrorBoundary key={'louvor'} moduleName="Ministério de Louvor">
           <div>
             {subTabLouvor === 'financeiro' && (
               <FinanceiroTab isAdmin={currentUser.role === 'admin' || currentUser.role === 'pastor'} onOpenPix={() => {}} onOpenRelatorio={() => {}} />
@@ -372,21 +380,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <AgendaTab isAdmin={currentUser.role === 'admin' || currentUser.role === 'pastor'} onOpenRelatorio={() => {}} />
             )}
           </div>
+          </ErrorBoundary>
         )}
 
         {/* MÓDULO 5: TRILHAS */}
         {activeModule === 'trilhas' && canAccessTrilhas && (
+          <ErrorBoundary key={'trilhas'} moduleName="Trilhas">
           <TrailsManagement currentUser={currentUser} />
+          </ErrorBoundary>
         )}
 
         {/* MÓDULO 6: KIDS */}
         {activeModule === 'kids' && canAccessKids && (
+          <ErrorBoundary key={'kids'} moduleName="Kids">
           <KidsManagement currentUser={currentUser} />
+          </ErrorBoundary>
         )}
 
         {/* INTEGRAÇÕES TÉCNICAS */}
         {activeModule === 'integracoes' && canAccessIntegracoes && (
+          <ErrorBoundary key={'integracoes'} moduleName="Integrações">
           <GitHubTab />
+          </ErrorBoundary>
         )}
       </main>
 
