@@ -336,3 +336,11 @@ END $$;
 --
 -- Repita para pastor/supervisor/leader/louvor, ajustando role, network,
 -- supervisor_name e is_louvor_member de cada pessoa.
+
+-- =========================================================================
+-- VÍNCULO DINÂMICO POR CÉLULA/REDE (22/12/2026)
+-- A definição vigente das políticas de leitura de members/cells/
+-- cell_members/sync_status é a de vinculo_dinamico_2026-12-22.sql:
+-- líder só vê a própria célula, supervisor só as dele, admin/pastor
+-- veem tudo, calculado da liderança sincronizada da inChurch.
+-- =========================================================================
