@@ -10,6 +10,7 @@ import { ConfraTab } from './ConfraTab';
 import { AgendaTab } from './AgendaTab';
 import { GitHubTab } from './GitHubTab';
 import { TrailsManagement } from './TrailsManagement';
+import { KidsManagement } from './KidsManagement';
 import { 
   Users, 
   Home, 
@@ -28,7 +29,8 @@ import {
   User,
   Sparkles,
   ChevronDown,
-  Route
+  Route,
+  Baby
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -37,7 +39,7 @@ interface AdminPanelProps {
   onLogout: () => void;
 }
 
-type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'integracoes';
+type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'integracoes';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   currentUser, 
@@ -50,6 +52,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const canAccessCelulas = AuthService.hasAccess(currentUser, 'celulas');
   const canAccessLouvor = AuthService.hasAccess(currentUser, 'louvor');
   const canAccessTrilhas = AuthService.hasAccess(currentUser, 'trilhas');
+  const canAccessKids = AuthService.hasAccess(currentUser, 'kids');
   const canAccessIntegracoes = currentUser.role === 'admin';
 
   // Determinar o módulo inicial baseado nas permissões do usuário
@@ -224,6 +227,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </button>
             )}
 
+            {/* MÓDULO 6: KIDS (equipe Kids e responsáveis; RLS filtra) */}
+            {canAccessKids && (
+              <button
+                onClick={() => setActiveModule('kids')}
+                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  activeModule === 'kids'
+                    ? 'bg-amber-500 text-zinc-950 shadow-md shadow-amber-950/60'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                }`}
+              >
+                <Baby className="w-4 h-4" />
+                <span>Kids</span>
+              </button>
+            )}
+
             {/* INTEGRAÇÕES TÉCNICAS (Exclusivo Administrador Geral) */}
             {canAccessIntegracoes && (
               <button
@@ -358,6 +376,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* MÓDULO 5: TRILHAS */}
         {activeModule === 'trilhas' && canAccessTrilhas && (
           <TrailsManagement currentUser={currentUser} />
+        )}
+
+        {/* MÓDULO 6: KIDS */}
+        {activeModule === 'kids' && canAccessKids && (
+          <KidsManagement currentUser={currentUser} />
         )}
 
         {/* INTEGRAÇÕES TÉCNICAS */}
