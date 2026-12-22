@@ -141,7 +141,7 @@ export class AuthService {
     }
   }
 
-  static hasAccess(user: AuthUser | null, module: 'igreja' | 'redes' | 'celulas' | 'louvor'): boolean {
+  static hasAccess(user: AuthUser | null, module: 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas'): boolean {
     if (!user) return false;
     if (user.role === 'admin') return true;
 
@@ -154,6 +154,8 @@ export class AuthService {
         return user.role === 'pastor' || user.role === 'supervisor' || user.role === 'leader';
       case 'louvor':
         return user.role === 'louvor' || Boolean(user.isLouvorMember);
+      case 'trilhas':
+        return true; // toda pessoa com perfil vê as trilhas (RLS filtra o alcance)
       default:
         return false;
     }
@@ -171,6 +173,8 @@ export class AuthService {
         return 'Líder de Célula';
       case 'louvor':
         return 'Ministério de Louvor';
+      case 'member':
+        return 'Membro';
       default:
         return role;
     }

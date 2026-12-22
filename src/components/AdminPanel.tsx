@@ -9,6 +9,7 @@ import { FinanceiroTab } from './FinanceiroTab';
 import { ConfraTab } from './ConfraTab';
 import { AgendaTab } from './AgendaTab';
 import { GitHubTab } from './GitHubTab';
+import { TrailsManagement } from './TrailsManagement';
 import { 
   Users, 
   Home, 
@@ -26,7 +27,8 @@ import {
   Lock,
   User,
   Sparkles,
-  ChevronDown
+  ChevronDown,
+  Route
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -35,7 +37,7 @@ interface AdminPanelProps {
   onLogout: () => void;
 }
 
-type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'integracoes';
+type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'integracoes';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   currentUser, 
@@ -47,6 +49,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const canAccessRedes = AuthService.hasAccess(currentUser, 'redes');
   const canAccessCelulas = AuthService.hasAccess(currentUser, 'celulas');
   const canAccessLouvor = AuthService.hasAccess(currentUser, 'louvor');
+  const canAccessTrilhas = AuthService.hasAccess(currentUser, 'trilhas');
   const canAccessIntegracoes = currentUser.role === 'admin';
 
   // Determinar o módulo inicial baseado nas permissões do usuário
@@ -55,7 +58,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (canAccessRedes) return 'redes';
     if (canAccessCelulas) return 'celulas';
     if (canAccessLouvor) return 'louvor';
-    return 'igreja';
+    return 'trilhas';
   };
 
   const [activeModule, setActiveModule] = useState<MainModule>(getInitialModule);
@@ -78,7 +81,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     pastor: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
     supervisor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
     leader: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-    louvor: 'bg-pink-500/20 text-pink-300 border-pink-500/40'
+    louvor: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
+    member: 'bg-teal-500/20 text-teal-300 border-teal-500/40'
   };
 
   return (
@@ -202,6 +206,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               >
                 <Music className="w-4 h-4" />
                 <span>Módulo 4: Ministério de Louvor</span>
+              </button>
+            )}
+
+            {/* MÓDULO 5: TRILHAS (todas as pessoas com perfil; RLS filtra) */}
+            {canAccessTrilhas && (
+              <button
+                onClick={() => setActiveModule('trilhas')}
+                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  activeModule === 'trilhas'
+                    ? 'bg-teal-600 text-white shadow-md shadow-teal-950/60'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                }`}
+              >
+                <Route className="w-4 h-4" />
+                <span>Trilhas</span>
               </button>
             )}
 
@@ -334,6 +353,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <AgendaTab isAdmin={currentUser.role === 'admin' || currentUser.role === 'pastor'} onOpenRelatorio={() => {}} />
             )}
           </div>
+        )}
+
+        {/* MÓDULO 5: TRILHAS */}
+        {activeModule === 'trilhas' && canAccessTrilhas && (
+          <TrailsManagement currentUser={currentUser} />
         )}
 
         {/* INTEGRAÇÕES TÉCNICAS */}

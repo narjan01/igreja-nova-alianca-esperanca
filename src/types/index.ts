@@ -181,7 +181,7 @@ export interface ChurchEvent {
   synced_at?: string;
 }
 
-export type UserRole = 'admin' | 'pastor' | 'supervisor' | 'leader' | 'louvor';
+export type UserRole = 'admin' | 'pastor' | 'supervisor' | 'leader' | 'louvor' | 'member';
 
 export interface AuthUser {
   id: string;
