@@ -58,7 +58,7 @@ export const NetworksManagement: React.FC<NetworksManagementProps> = ({ currentU
     if (rawCategory === 'Crianças' || rawCategory.toLowerCase().includes('crian')) netName = 'Rede de Crianças';
     else if (rawCategory === 'Jovens') netName = 'Rede de Jovens';
     else if (rawCategory === 'Adolescentes') netName = 'Rede de Adolescentes';
-    else if (rawCategory === 'Adultos') netName = 'Rede de Adultos';
+    else if (rawCategory === 'Adultos') netName = 'Rede Ekballo';
     else if (rawCategory === 'Mulheres') netName = 'Rede de Mulheres';
     else if (rawCategory === 'Misto' || rawCategory === 'Outros') netName = 'Rede de Apoio & Ministérios';
 
@@ -84,29 +84,11 @@ export const NetworksManagement: React.FC<NetworksManagementProps> = ({ currentU
 
   const allNetworks = Object.values(networkMap);
 
-  // REGRA DE NÍVEL DE ACESSO:
-  // Se for Supervisor, filtrar estritamente para sua própria rede!
-  const isSupervisorOnly = currentUser.role === 'supervisor';
-  
-  const allowedNetworks = allNetworks.filter((net) => {
-    if (currentUser.role === 'admin') return true; // Admin vê todas
-    if (!isSupervisorOnly) return true;
-
-    // Se tiver rede especificada no usuário (ex: 'Jovens', 'Adultos')
-    if (currentUser.network) {
-      return net.name.toLowerCase().includes(currentUser.network.toLowerCase());
-    }
-
-    // Se tiver nome do supervisor no usuário
-    if (currentUser.supervisorName) {
-      const matchSupervisor = net.supervisors.some((s) =>
-        s.name.toLowerCase().includes(currentUser.supervisorName!.toLowerCase())
-      );
-      if (matchSupervisor) return true;
-    }
-
-    return true;
-  });
+  // Redes são derivadas da categoria sincronizada da inChurch:
+  // categoria nova vira rede nova automaticamente. O banco (RLS)
+  // já entrega só as células da pessoa logada, então aqui não há
+  // filtro por nome de rede/supervisor.
+  const allowedNetworks = allNetworks;
 
   // Filtragem adicional de busca
   const displayNetworks = allowedNetworks.map((net) => {

@@ -23,18 +23,10 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
     setLoading(false);
   };
 
-  // Se o usuário logado for supervisor, restringe às suas células
-  const isSupervisor = currentUser?.role === 'supervisor';
-  const supervisorCells = cells.filter((c) => {
-    if (!isSupervisor) return true;
-    if (currentUser?.network && c.category?.toLowerCase().includes(currentUser.network.toLowerCase())) {
-      return true;
-    }
-    if (currentUser?.supervisorName && c.supervisors?.some(s => s.name.toLowerCase().includes(currentUser.supervisorName!.toLowerCase()))) {
-      return true;
-    }
-    return !currentUser?.network && !currentUser?.supervisorName;
-  });
+  // O banco já entrega só as células da pessoa logada (RLS por
+  // liderança sincronizada da inChurch): líder vê a dele, supervisor
+  // as dele, admin/pastor todas. Nenhum filtro de rede no cliente.
+  const supervisorCells = cells;
 
   // Obter categorias únicas
   const categories = ['all', ...Array.from(new Set(supervisorCells.map((c) => c.category).filter(Boolean)))];

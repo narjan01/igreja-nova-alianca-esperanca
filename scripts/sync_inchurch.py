@@ -49,6 +49,53 @@ supabase_headers = {
     "Prefer": "resolution=merge-duplicates"
 }
 
+import datetime
+
+ERRORS = []
+
+def _now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+def _supabase_request(method, path, payload=None):
+    req = urllib.request.Request(
+        f"{SUPABASE_URL}/rest/v1/{path}",
+        headers=supabase_headers,
+        data=json.dumps(payload).encode('utf-8') if payload is not None else None,
+        method=method,
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return resp.status
+
+def delete_stale(table, current_ids):
+    """Remove do Supabase o que foi excluído na inChurch.
+
+    Só apaga quando a lista atual veio não vazia, para uma resposta
+    quebrada da API nunca zerar a tabela.
+    """
+    ids = [i for i in current_ids if i is not None]
+    if not ids:
+        print(f"⚠️ {table}: lista vazia vinda da inChurch; nada será removido.")
+        return
+    id_list = ",".join(str(i) for i in ids)
+    try:
+        status = _supabase_request("DELETE", f"{table}?id=not.in.({id_list})")
+        print(f"🧹 {table}: registros excluídos na inChurch removidos (HTTP {status}).")
+    except urllib.error.HTTPError as e:
+        ERRORS.append(f"{table} delete: HTTP {e.code}")
+        print(f"❌ Erro ao remover excluídos de {table}: HTTP {e.code} - {e.read().decode('utf-8')}")
+
+def record_sync_status(resource, total, ok=True, message=""):
+    try:
+        _supabase_request("POST", "sync_status", [{
+            "resource": resource,
+            "last_sync": _now_iso(),
+            "total_records": total,
+            "status": "success" if ok else "error",
+            "message": message[:500],
+        }])
+    except Exception as e:  # status é acessório; não derruba a sincronização
+        print(f"⚠️ Não foi possível gravar sync_status de {resource}: {e}")
+
 def sync_events():
     print("\n--- Sincronizando Eventos & Cultos da inChurch ---")
     url = "https://api.inchurch.com.br/public/v1/event/?limit=100"
@@ -95,8 +142,12 @@ def sync_events():
     try:
         with urllib.request.urlopen(req_supa, timeout=30) as resp:
             print(f"✅ Sucesso! {len(events_to_upsert)} eventos/cultos sincronizados no Supabase! HTTP {resp.status}")
+            delete_stale("events", [e["id"] for e in events_to_upsert])
+            record_sync_status("events", len(events_to_upsert))
     except urllib.error.HTTPError as e:
+        ERRORS.append(f"events: HTTP {e.code}")
         print(f"❌ Erro ao enviar eventos: HTTP {e.code} - {e.read().decode('utf-8')}")
+        record_sync_status("events", 0, ok=False, message=f"HTTP {e.code}")
 
 def sync_cells():
     print("\n--- Sincronizando Células da inChurch ---")
@@ -130,7 +181,8 @@ def sync_cells():
             "address": c.get("address"),
             "latitude": loc.get("latitude"),
             "longitude": loc.get("longitude"),
-            "raw_data": c
+            "raw_data": c,
+            "synced_at": _now_iso()
         })
         
     url_supa = f"{SUPABASE_URL}/rest/v1/cells"
@@ -138,8 +190,12 @@ def sync_cells():
     try:
         with urllib.request.urlopen(req_supa, timeout=30) as resp:
             print(f"✅ Sucesso! {len(cells_to_upsert)} células sincronizadas no Supabase! HTTP {resp.status}")
+            delete_stale("cells", [c["id"] for c in cells_to_upsert])
+            record_sync_status("cells", len(cells_to_upsert))
     except urllib.error.HTTPError as e:
+        ERRORS.append(f"cells: HTTP {e.code}")
         print(f"❌ Erro ao enviar células: HTTP {e.code} - {e.read().decode('utf-8')}")
+        record_sync_status("cells", 0, ok=False, message=f"HTTP {e.code}")
 
 def sync_members():
     print("\n--- Sincronizando Membros da inChurch ---")
@@ -200,7 +256,8 @@ def sync_members():
                 'location': m.get('location') or {},
                 'roles': m.get('roles') or [],
                 'is_active': m.get('is_active', True),
-                'raw_data': m
+                'raw_data': m,
+                'synced_at': _now_iso()
             })
             
         url_supa = f"{SUPABASE_URL}/rest/v1/members"
@@ -209,11 +266,21 @@ def sync_members():
             with urllib.request.urlopen(req_supa, timeout=30) as resp:
                 print(f"✅ Lote {i//batch_size + 1} ({len(members_to_upsert)} membros) gravado no Supabase.")
         except urllib.error.HTTPError as e:
+            ERRORS.append(f"members lote {i//batch_size + 1}: HTTP {e.code}")
             print(f"❌ Erro ao enviar lote {i//batch_size + 1}: HTTP {e.code} - {e.read().decode('utf-8')}")
+
+    if not any(e.startswith("members") for e in ERRORS):
+        delete_stale("members", [m.get('id') for m in all_members])
+        record_sync_status("members", len(all_members))
+    else:
+        record_sync_status("members", len(all_members), ok=False, message="; ".join(ERRORS))
 
 if __name__ == "__main__":
     print("Iniciando sincronização completa inChurch -> Supabase...")
     sync_events()
     sync_cells()
     sync_members()
+    if ERRORS:
+        print("\n❌ Sincronização terminou com erros: " + "; ".join(ERRORS))
+        sys.exit(1)
     print("\n🎉 Sincronização finalizada com sucesso!")
