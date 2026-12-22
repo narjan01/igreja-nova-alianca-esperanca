@@ -176,6 +176,8 @@ export class AuthService {
         return 'Ministério de Louvor';
       case 'member':
         return 'Membro';
+      case 'kids':
+        return 'Equipe Kids';
       default:
         return role;
     }

@@ -85,7 +85,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     supervisor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
     leader: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
     louvor: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
-    member: 'bg-teal-500/20 text-teal-300 border-teal-500/40'
+    member: 'bg-teal-500/20 text-teal-300 border-teal-500/40',
+    kids: 'bg-amber-500/20 text-amber-300 border-amber-500/40'
   };
 
   return (

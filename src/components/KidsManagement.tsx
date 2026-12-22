@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AuthUser } from '../types';
 import {
   KidsService,
   KidsData,
   KidsChild,
+  KidsGuardian,
+  KidsFunction,
   ageOf,
   newSecurityCode,
 } from '../lib/kidsService';
@@ -19,11 +21,13 @@ import {
   Users,
   Pencil,
   X,
+  CalendarDays,
 } from 'lucide-react';
 
-// Módulo Kids nativo: crianças, turmas por idade, check-in/check-out com
-// código de segurança. A RLS filtra o alcance de cada pessoa; responsável
-// só vê as próprias crianças.
+// Módulo Kids nativo: crianças, responsáveis (quem pode retirar), turmas
+// por idade, check-in/check-out com código de segurança e escala da
+// equipe. A RLS filtra o alcance: admin/pastor e cargo 'kids' gerenciam;
+// responsável só vê as próprias crianças.
 
 const inputCls =
   'w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500';
@@ -32,31 +36,52 @@ const btnPrimary =
 const btnGhost =
   'px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition cursor-pointer';
 
+const functionLabel: Record<KidsFunction, string> = {
+  professor: 'Professor(a)',
+  auxiliar: 'Auxiliar',
+  recepcao: 'Recepção',
+  coordenacao: 'Coordenação',
+};
+
 const emptyChild: Partial<KidsChild> = {
-  name: '',
+  full_name: '',
   birth_date: '',
-  guardian_name: '',
-  guardian_phone: '',
-  guardian_email: '',
   allergies: '',
+  restrictions: '',
   notes: '',
+  class_id: null,
   is_active: true,
 };
 
 export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUser }) => {
   const [data, setData] = useState<KidsData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'checkin' | 'criancas' | 'turmas' | 'equipe'>('checkin');
+  const [tab, setTab] = useState<'checkin' | 'criancas' | 'turmas' | 'escala'>('checkin');
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
   const [childForm, setChildForm] = useState<Partial<KidsChild> | null>(null);
-  const [classForm, setClassForm] = useState<{ id?: string; name: string; age_min: number; age_max: number; room: string; capacity: string } | null>(null);
-  const [teamForm, setTeamForm] = useState({ email: '', name: '' });
+  const [guardianForm, setGuardianForm] = useState<Partial<KidsGuardian> | null>(null);
+  const [classForm, setClassForm] = useState<{
+    id?: string;
+    name: string;
+    age_min: number;
+    age_max: number;
+    description: string;
+  } | null>(null);
+  const [scheduleForm, setScheduleForm] = useState<{
+    service_date: string;
+    service_name: string;
+    class_id: string;
+    person_name: string;
+    person_email: string;
+    function_name: KidsFunction;
+  } | null>(null);
   const [lastCode, setLastCode] = useState<{ childName: string; code: string; className?: string } | null>(null);
-  const [checkoutCodes, setCheckoutCodes] = useState<Record<string, string>>({});
+  const [checkout, setCheckout] = useState<Record<string, { code: string; pickedUpBy: string }>>({});
 
   const isAdminOrPastor = currentUser.role === 'admin' || currentUser.role === 'pastor';
-  const today = new Date().toISOString().slice(0, 10);
+  const isTeam = isAdminOrPastor || currentUser.role === 'kids';
+  const todayStr = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD local
 
   const load = async () => {
     const { data: loaded, error: err } = await KidsService.loadAll();
@@ -81,39 +106,46 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
     return true;
   };
 
-  const isTeam = useMemo(
-    () =>
-      isAdminOrPastor ||
-      (data?.team || []).some((t) => t.email.toLowerCase() === currentUser.email.toLowerCase()),
-    [data, isAdminOrPastor, currentUser.email]
-  );
-
   if (!data) return <p className="text-zinc-400 text-sm py-10 text-center">Carregando Kids…</p>;
 
   const childById = new Map(data.children.map((c) => [c.id, c]));
   const classById = new Map(data.classes.map((c) => [c.id, c]));
-  const todayCheckins = data.checkins.filter((c) => c.service_date === today);
-  const present = todayCheckins.filter((c) => !c.checked_out_at);
+  const guardiansOf = (childId: string) => data.guardians.filter((g) => g.child_id === childId);
+  const todayCheckins = data.checkins.filter(
+    (c) => new Date(c.checked_in_at).toLocaleDateString('en-CA') === todayStr
+  );
+  const present = data.checkins.filter((c) => !c.checked_out_at);
   const presentChildIds = new Set(present.map((c) => c.child_id));
 
   const suggestedClass = (child: KidsChild) => {
+    if (child.class_id && classById.has(child.class_id)) return classById.get(child.class_id);
     const age = ageOf(child.birth_date);
     if (age === null) return undefined;
     return data.classes.find((c) => c.is_active && age >= c.age_min && age <= c.age_max);
   };
 
-  const filteredChildren = data.children.filter(
-    (c) =>
-      c.name.toLowerCase().includes(search.toLowerCase()) ||
-      (c.guardian_name || '').toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredChildren = data.children.filter((c) => {
+    const q = search.toLowerCase();
+    return (
+      c.full_name.toLowerCase().includes(q) ||
+      guardiansOf(c.id).some((g) => g.name.toLowerCase().includes(q))
+    );
+  });
 
   const doCheckIn = async (child: KidsChild) => {
     const cls = suggestedClass(child);
     const code = newSecurityCode();
     const ok = await run(() => KidsService.checkIn(child.id, cls?.id || null, code, currentUser.email));
-    if (ok) setLastCode({ childName: child.name, code, className: cls?.name });
+    if (ok) setLastCode({ childName: child.full_name, code, className: cls?.name });
   };
+
+  const allergyLine = (child?: KidsChild) =>
+    child?.allergies ? (
+      <p className="text-[11px] text-red-300 flex items-center gap-1">
+        <AlertTriangle className="w-3 h-3" /> Alergia: {child.allergies}
+        {child.restrictions ? ` · Restrições: ${child.restrictions}` : ''}
+      </p>
+    ) : null;
 
   return (
     <div className="space-y-6">
@@ -123,11 +155,11 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
             <Baby className="w-5 h-5 text-amber-400" /> Kids
           </h2>
           <p className="text-xs text-zinc-400">
-            Crianças, turmas e check-in com código de segurança — nativo do site, sem custo de módulo.
+            Crianças, turmas, check-in com código de segurança e escala — nativo do site, sem custo de módulo.
           </p>
         </div>
         <div className="flex gap-1.5 flex-wrap">
-          {(['checkin', 'criancas', 'turmas', 'equipe'] as const).map((t) => (
+          {(['checkin', 'criancas', 'turmas', 'escala'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -135,7 +167,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                 tab === t ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              {t === 'checkin' ? 'Check-in de hoje' : t === 'criancas' ? 'Crianças' : t === 'turmas' ? 'Turmas' : 'Equipe'}
+              {t === 'checkin' ? 'Check-in de hoje' : t === 'criancas' ? 'Crianças' : t === 'turmas' ? 'Turmas' : 'Escala'}
             </button>
           ))}
         </div>
@@ -204,15 +236,11 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-zinc-100 truncate">
-                            {child.name}
+                            {child.full_name}
                             {age !== null && <span className="text-zinc-500 font-normal"> · {age} anos</span>}
                             {cls && <span className="text-amber-300 font-normal"> · {cls.name}</span>}
                           </p>
-                          {child.allergies && (
-                            <p className="text-[11px] text-red-300 flex items-center gap-1">
-                              <AlertTriangle className="w-3 h-3" /> Alergia: {child.allergies}
-                            </p>
-                          )}
+                          {allergyLine(child)}
                         </div>
                         <button className={`${btnPrimary} shrink-0`} disabled={busy} onClick={() => doCheckIn(child)}>
                           <LogIn className="w-4 h-4 inline -mt-0.5" /> Check-in
@@ -228,41 +256,56 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
             {present.map((checkin) => {
               const child = childById.get(checkin.child_id);
               const cls = checkin.class_id ? classById.get(checkin.class_id) : undefined;
-              const typed = (checkoutCodes[checkin.id] || '').trim().toUpperCase();
+              const form = checkout[checkin.id] || { code: '', pickedUpBy: '' };
+              const codeOk = form.code.trim().toUpperCase() === checkin.security_code;
+              const pickupGuardians = child ? guardiansOf(child.id).filter((g) => g.can_pickup) : [];
               return (
                 <div
                   key={checkin.id}
-                  className="flex flex-wrap items-center justify-between gap-2 bg-zinc-900/60 border border-zinc-800 rounded-xl px-3 py-2.5"
+                  className="bg-zinc-900/60 border border-zinc-800 rounded-xl px-3 py-2.5 space-y-2"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-zinc-100">
-                      {child?.name || 'Criança'}
-                      {cls && <span className="text-amber-300 font-normal"> · {cls.name}{cls.room ? ` (${cls.room})` : ''}</span>}
-                    </p>
-                    <p className="text-[11px] text-zinc-500">
-                      entrou às {new Date(checkin.checked_in_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                      {child?.guardian_name ? ` · responsável: ${child.guardian_name}` : ''}
-                    </p>
-                    {child?.allergies && (
-                      <p className="text-[11px] text-red-300 flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3" /> Alergia: {child.allergies}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-zinc-100">
+                        {child?.full_name || 'Criança'}
+                        {cls && <span className="text-amber-300 font-normal"> · {cls.name}</span>}
                       </p>
-                    )}
+                      <p className="text-[11px] text-zinc-500">
+                        entrou às{' '}
+                        {new Date(checkin.checked_in_at).toLocaleTimeString('pt-BR', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                        {pickupGuardians.length > 0 &&
+                          ` · pode retirar: ${pickupGuardians.map((g) => g.name).join(', ')}`}
+                      </p>
+                      {allergyLine(child)}
+                    </div>
                   </div>
                   {isTeam && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <input
                         className="w-24 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-zinc-100 uppercase placeholder-zinc-600 focus:outline-none focus:border-amber-500"
                         placeholder="Código"
                         maxLength={4}
-                        value={checkoutCodes[checkin.id] || ''}
-                        onChange={(e) => setCheckoutCodes({ ...checkoutCodes, [checkin.id]: e.target.value })}
+                        value={form.code}
+                        onChange={(e) => setCheckout({ ...checkout, [checkin.id]: { ...form, code: e.target.value } })}
+                      />
+                      <input
+                        className="flex-1 min-w-36 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-amber-500"
+                        placeholder="Quem retirou (nome)"
+                        value={form.pickedUpBy}
+                        onChange={(e) =>
+                          setCheckout({ ...checkout, [checkin.id]: { ...form, pickedUpBy: e.target.value } })
+                        }
                       />
                       <button
                         className={btnPrimary}
-                        disabled={busy || typed !== checkin.security_code}
-                        title={typed !== checkin.security_code ? 'Digite o código de retirada do responsável' : 'Confirmar retirada'}
-                        onClick={() => run(() => KidsService.checkOut(checkin.id, currentUser.email))}
+                        disabled={busy || !codeOk}
+                        title={!codeOk ? 'Digite o código de retirada do responsável' : 'Confirmar retirada'}
+                        onClick={() =>
+                          run(() => KidsService.checkOut(checkin.id, currentUser.email, form.pickedUpBy || undefined))
+                        }
                       >
                         <LogOut className="w-4 h-4 inline -mt-0.5" /> Retirada
                       </button>
@@ -299,21 +342,57 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
           {childForm && isTeam && (
             <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
               <div className="grid sm:grid-cols-2 gap-3">
-                <input className={inputCls} placeholder="Nome da criança *" value={childForm.name || ''} onChange={(e) => setChildForm({ ...childForm, name: e.target.value })} />
+                <input
+                  className={inputCls}
+                  placeholder="Nome completo da criança *"
+                  value={childForm.full_name || ''}
+                  onChange={(e) => setChildForm({ ...childForm, full_name: e.target.value })}
+                />
                 <label className="text-xs text-zinc-400">
                   Nascimento
-                  <input type="date" className={`${inputCls} mt-1`} value={childForm.birth_date || ''} onChange={(e) => setChildForm({ ...childForm, birth_date: e.target.value })} />
+                  <input
+                    type="date"
+                    className={`${inputCls} mt-1`}
+                    value={childForm.birth_date || ''}
+                    onChange={(e) => setChildForm({ ...childForm, birth_date: e.target.value })}
+                  />
                 </label>
-                <input className={inputCls} placeholder="Responsável" value={childForm.guardian_name || ''} onChange={(e) => setChildForm({ ...childForm, guardian_name: e.target.value })} />
-                <input className={inputCls} placeholder="Telefone/WhatsApp do responsável" value={childForm.guardian_phone || ''} onChange={(e) => setChildForm({ ...childForm, guardian_phone: e.target.value })} />
-                <input className={inputCls} placeholder="E-mail do responsável (para ver no painel)" value={childForm.guardian_email || ''} onChange={(e) => setChildForm({ ...childForm, guardian_email: e.target.value })} />
-                <input className={inputCls} placeholder="Alergias / restrições" value={childForm.allergies || ''} onChange={(e) => setChildForm({ ...childForm, allergies: e.target.value })} />
+                <select
+                  className={inputCls}
+                  value={childForm.class_id || ''}
+                  onChange={(e) => setChildForm({ ...childForm, class_id: e.target.value || null })}
+                >
+                  <option value="">Turma automática pela idade</option>
+                  {data.classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.age_min}–{c.age_max} anos)
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className={inputCls}
+                  placeholder="Alergias"
+                  value={childForm.allergies || ''}
+                  onChange={(e) => setChildForm({ ...childForm, allergies: e.target.value })}
+                />
+                <input
+                  className={inputCls}
+                  placeholder="Restrições (alimentares, atividades…)"
+                  value={childForm.restrictions || ''}
+                  onChange={(e) => setChildForm({ ...childForm, restrictions: e.target.value })}
+                />
               </div>
-              <textarea className={inputCls} placeholder="Observações (saúde, necessidades, quem pode retirar…)" rows={2} value={childForm.notes || ''} onChange={(e) => setChildForm({ ...childForm, notes: e.target.value })} />
+              <textarea
+                className={inputCls}
+                placeholder="Observações (saúde, necessidades especiais…)"
+                rows={2}
+                value={childForm.notes || ''}
+                onChange={(e) => setChildForm({ ...childForm, notes: e.target.value })}
+              />
               <div className="flex gap-2">
                 <button
                   className={btnPrimary}
-                  disabled={busy || !(childForm.name || '').trim()}
+                  disabled={busy || !(childForm.full_name || '').trim()}
                   onClick={async () => {
                     const ok = await run(() => KidsService.saveChild(childForm));
                     if (ok) setChildForm(null);
@@ -328,45 +407,143 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
             </div>
           )}
 
+          {guardianForm && (
+            <div className="bg-zinc-900/70 border border-amber-500/30 rounded-2xl p-4 space-y-3">
+              <p className="text-xs font-bold text-amber-200">
+                Responsável de {childById.get(guardianForm.child_id || '')?.full_name || 'criança'}
+              </p>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  className={inputCls}
+                  placeholder="Nome do responsável *"
+                  value={guardianForm.name || ''}
+                  onChange={(e) => setGuardianForm({ ...guardianForm, name: e.target.value })}
+                />
+                <input
+                  className={inputCls}
+                  placeholder="Parentesco (mãe, pai, avó…)"
+                  value={guardianForm.relationship || ''}
+                  onChange={(e) => setGuardianForm({ ...guardianForm, relationship: e.target.value })}
+                />
+                <input
+                  className={inputCls}
+                  placeholder="Telefone/WhatsApp"
+                  value={guardianForm.phone || ''}
+                  onChange={(e) => setGuardianForm({ ...guardianForm, phone: e.target.value })}
+                />
+                <input
+                  className={inputCls}
+                  placeholder="E-mail (para ver no painel)"
+                  value={guardianForm.email || ''}
+                  onChange={(e) => setGuardianForm({ ...guardianForm, email: e.target.value })}
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={guardianForm.can_pickup ?? true}
+                  onChange={(e) => setGuardianForm({ ...guardianForm, can_pickup: e.target.checked })}
+                />
+                Pode retirar a criança
+              </label>
+              <div className="flex gap-2">
+                <button
+                  className={btnPrimary}
+                  disabled={busy || !(guardianForm.name || '').trim()}
+                  onClick={async () => {
+                    const ok = await run(() => KidsService.saveGuardian(guardianForm));
+                    if (ok) setGuardianForm(null);
+                  }}
+                >
+                  Salvar responsável
+                </button>
+                <button className={btnGhost} onClick={() => setGuardianForm(null)}>
+                  <X className="w-4 h-4 inline" /> Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2">
             {filteredChildren.map((child) => {
               const age = ageOf(child.birth_date);
               const cls = suggestedClass(child);
+              const guardians = guardiansOf(child.id);
               return (
                 <div key={child.id} className="bg-zinc-900/60 border border-zinc-800 rounded-xl px-3 py-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-zinc-100">
-                        {child.name}
+                        {child.full_name}
                         {age !== null && <span className="text-zinc-500 font-normal"> · {age} anos</span>}
                         {cls && <span className="text-amber-300 font-normal"> · {cls.name}</span>}
                         {!child.is_active && <span className="text-zinc-500 font-normal"> · inativa</span>}
                       </p>
-                      <p className="text-[11px] text-zinc-500">
-                        {[child.guardian_name, child.guardian_phone].filter(Boolean).join(' · ') || 'sem responsável cadastrado'}
-                      </p>
-                      {child.allergies && (
-                        <p className="text-[11px] text-red-300 flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3" /> Alergia: {child.allergies}
-                        </p>
-                      )}
+                      {allergyLine(child)}
                       {child.notes && <p className="text-[11px] text-zinc-400">{child.notes}</p>}
+                      <div className="mt-1.5 space-y-0.5">
+                        {guardians.map((g) => (
+                          <p key={g.id} className="text-[11px] text-zinc-400 flex items-center gap-1.5 flex-wrap">
+                            <ShieldCheck className={`w-3 h-3 ${g.can_pickup ? 'text-emerald-400' : 'text-zinc-600'}`} />
+                            {g.name}
+                            {g.relationship ? ` (${g.relationship})` : ''}
+                            {g.phone ? ` · ${g.phone}` : ''}
+                            {g.can_pickup ? ' · pode retirar' : ' · NÃO pode retirar'}
+                            {isTeam && (
+                              <>
+                                <button
+                                  className="text-zinc-500 hover:text-amber-300 cursor-pointer"
+                                  title="Editar responsável"
+                                  onClick={() => setGuardianForm({ ...g })}
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  className="text-zinc-500 hover:text-red-400 cursor-pointer"
+                                  title="Remover responsável"
+                                  disabled={busy}
+                                  onClick={() => run(() => KidsService.deleteGuardian(g.id))}
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
+                          </p>
+                        ))}
+                        {guardians.length === 0 && (
+                          <p className="text-[11px] text-amber-300">Sem responsável cadastrado</p>
+                        )}
+                      </div>
                     </div>
                     {isTeam && (
                       <div className="flex gap-2 shrink-0">
-                        <button className="text-zinc-400 hover:text-amber-300 cursor-pointer" title="Editar" onClick={() => setChildForm({ ...child })}>
-                          <Pencil className="w-4 h-4" />
+                        <button
+                          className="text-zinc-400 hover:text-amber-300 cursor-pointer"
+                          title="Adicionar responsável"
+                          onClick={() => setGuardianForm({ child_id: child.id, name: '', can_pickup: true })}
+                        >
+                          <Plus className="w-4 h-4" />
                         </button>
                         <button
-                          className="text-zinc-500 hover:text-red-400 cursor-pointer"
-                          title="Excluir"
-                          disabled={busy}
-                          onClick={() => {
-                            if (confirm(`Excluir o cadastro de ${child.name}?`)) run(() => KidsService.deleteChild(child.id));
-                          }}
+                          className="text-zinc-400 hover:text-amber-300 cursor-pointer"
+                          title="Editar criança"
+                          onClick={() => setChildForm({ ...child })}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Pencil className="w-4 h-4" />
                         </button>
+                        {isAdminOrPastor && (
+                          <button
+                            className="text-zinc-500 hover:text-red-400 cursor-pointer"
+                            title="Excluir criança"
+                            disabled={busy}
+                            onClick={() => {
+                              if (confirm(`Excluir o cadastro de ${child.full_name}?`))
+                                run(() => KidsService.deleteChild(child.id));
+                            }}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -385,28 +562,49 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
       {/* TURMAS */}
       {tab === 'turmas' && (
         <div className="space-y-4">
-          {isTeam && (
+          {isAdminOrPastor && (
             <button
               className={btnPrimary}
-              onClick={() => setClassForm({ name: '', age_min: 0, age_max: 11, room: '', capacity: '' })}
+              onClick={() => setClassForm({ name: '', age_min: 0, age_max: 11, description: '' })}
             >
               <Plus className="w-4 h-4 inline -mt-0.5" /> Nova turma
             </button>
           )}
-          {classForm && isTeam && (
+          {classForm && isAdminOrPastor && (
             <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
               <div className="grid sm:grid-cols-2 gap-3">
-                <input className={inputCls} placeholder="Nome da turma *" value={classForm.name} onChange={(e) => setClassForm({ ...classForm, name: e.target.value })} />
-                <input className={inputCls} placeholder="Sala" value={classForm.room} onChange={(e) => setClassForm({ ...classForm, room: e.target.value })} />
+                <input
+                  className={inputCls}
+                  placeholder="Nome da turma *"
+                  value={classForm.name}
+                  onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
+                />
+                <input
+                  className={inputCls}
+                  placeholder="Descrição / sala"
+                  value={classForm.description}
+                  onChange={(e) => setClassForm({ ...classForm, description: e.target.value })}
+                />
                 <label className="text-xs text-zinc-400">
                   Idade mínima
-                  <input type="number" min={0} className={`${inputCls} mt-1`} value={classForm.age_min} onChange={(e) => setClassForm({ ...classForm, age_min: Number(e.target.value) })} />
+                  <input
+                    type="number"
+                    min={0}
+                    className={`${inputCls} mt-1`}
+                    value={classForm.age_min}
+                    onChange={(e) => setClassForm({ ...classForm, age_min: Number(e.target.value) })}
+                  />
                 </label>
                 <label className="text-xs text-zinc-400">
                   Idade máxima
-                  <input type="number" min={0} className={`${inputCls} mt-1`} value={classForm.age_max} onChange={(e) => setClassForm({ ...classForm, age_max: Number(e.target.value) })} />
+                  <input
+                    type="number"
+                    min={0}
+                    className={`${inputCls} mt-1`}
+                    value={classForm.age_max}
+                    onChange={(e) => setClassForm({ ...classForm, age_max: Number(e.target.value) })}
+                  />
                 </label>
-                <input className={inputCls} placeholder="Capacidade (opcional)" type="number" min={0} value={classForm.capacity} onChange={(e) => setClassForm({ ...classForm, capacity: e.target.value })} />
               </div>
               <div className="flex gap-2">
                 <button
@@ -419,8 +617,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                         name: classForm.name.trim(),
                         age_min: classForm.age_min,
                         age_max: classForm.age_max,
-                        room: classForm.room || null,
-                        capacity: classForm.capacity ? Number(classForm.capacity) : null,
+                        description: classForm.description || null,
                       })
                     );
                     if (ok) setClassForm(null);
@@ -437,6 +634,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
           <div className="grid sm:grid-cols-2 gap-3">
             {data.classes.map((cls) => {
               const inClass = present.filter((c) => c.class_id === cls.id).length;
+              const enrolled = data.children.filter((c) => suggestedClass(c)?.id === cls.id).length;
               return (
                 <div key={cls.id} className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -447,14 +645,13 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                       </p>
                       <p className="text-[11px] text-zinc-500 mt-0.5">
                         {cls.age_min}–{cls.age_max} anos
-                        {cls.room ? ` · sala ${cls.room}` : ''}
-                        {cls.capacity ? ` · capacidade ${cls.capacity}` : ''}
+                        {cls.description ? ` · ${cls.description}` : ''}
                       </p>
                       <p className="text-xs text-amber-300 mt-1.5 flex items-center gap-1">
-                        <Users className="w-3.5 h-3.5" /> {inClass} presente(s) agora
+                        <Users className="w-3.5 h-3.5" /> {inClass} presente(s) agora · {enrolled} cadastrada(s)
                       </p>
                     </div>
-                    {isTeam && (
+                    {isAdminOrPastor && (
                       <div className="flex gap-2 shrink-0">
                         <button
                           className="text-zinc-400 hover:text-amber-300 cursor-pointer"
@@ -465,8 +662,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                               name: cls.name,
                               age_min: cls.age_min,
                               age_max: cls.age_max,
-                              room: cls.room || '',
-                              capacity: cls.capacity ? String(cls.capacity) : '',
+                              description: cls.description || '',
                             })
                           }
                         >
@@ -489,56 +685,152 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
               );
             })}
           </div>
+          {!isAdminOrPastor && <p className="text-xs text-zinc-600">Turmas são editadas por admin/pastor.</p>}
         </div>
       )}
 
-      {/* EQUIPE */}
-      {tab === 'equipe' && (
+      {/* ESCALA */}
+      {tab === 'escala' && (
         <div className="space-y-4">
           <p className="text-xs text-zinc-400 flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-            A equipe Kids cadastra crianças, faz check-in/check-out e edita turmas. Admin e pastor sempre têm acesso.
-            {isAdminOrPastor ? ' Você pode adicionar/remover pessoas abaixo.' : ' Só admin/pastor altera a equipe.'}
+            Equipe Kids = quem tem o cargo <strong>Kids</strong> no painel (admin/pastor também acessa). A escala
+            abaixo organiza professor, auxiliar, recepção e coordenação por culto.
           </p>
           {isAdminOrPastor && (
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input className={inputCls} placeholder="Nome" value={teamForm.name} onChange={(e) => setTeamForm({ ...teamForm, name: e.target.value })} />
-              <input className={inputCls} placeholder="E-mail do perfil no painel" value={teamForm.email} onChange={(e) => setTeamForm({ ...teamForm, email: e.target.value })} />
-              <button
-                className={`${btnPrimary} shrink-0`}
-                disabled={busy || !teamForm.email.includes('@')}
-                onClick={async () => {
-                  const ok = await run(() => KidsService.addTeamMember(teamForm.email, teamForm.name || undefined));
-                  if (ok) setTeamForm({ email: '', name: '' });
-                }}
-              >
-                Adicionar
-              </button>
+            <button
+              className={btnPrimary}
+              onClick={() =>
+                setScheduleForm({
+                  service_date: todayStr,
+                  service_name: 'Culto da Família',
+                  class_id: '',
+                  person_name: '',
+                  person_email: '',
+                  function_name: 'professor',
+                })
+              }
+            >
+              <Plus className="w-4 h-4 inline -mt-0.5" /> Escalar pessoa
+            </button>
+          )}
+          {scheduleForm && isAdminOrPastor && (
+            <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="text-xs text-zinc-400">
+                  Data
+                  <input
+                    type="date"
+                    className={`${inputCls} mt-1`}
+                    value={scheduleForm.service_date}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, service_date: e.target.value })}
+                  />
+                </label>
+                <input
+                  className={inputCls}
+                  placeholder="Culto (ex.: Culto da Família)"
+                  value={scheduleForm.service_name}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, service_name: e.target.value })}
+                />
+                <input
+                  className={inputCls}
+                  placeholder="Nome da pessoa *"
+                  value={scheduleForm.person_name}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, person_name: e.target.value })}
+                />
+                <input
+                  className={inputCls}
+                  placeholder="E-mail (opcional)"
+                  value={scheduleForm.person_email}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, person_email: e.target.value })}
+                />
+                <select
+                  className={inputCls}
+                  value={scheduleForm.function_name}
+                  onChange={(e) =>
+                    setScheduleForm({ ...scheduleForm, function_name: e.target.value as KidsFunction })
+                  }
+                >
+                  {(Object.keys(functionLabel) as KidsFunction[]).map((f) => (
+                    <option key={f} value={f}>
+                      {functionLabel[f]}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className={inputCls}
+                  value={scheduleForm.class_id}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, class_id: e.target.value })}
+                >
+                  <option value="">Todas as turmas</option>
+                  {data.classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  className={btnPrimary}
+                  disabled={busy || !scheduleForm.person_name.trim() || !scheduleForm.service_date}
+                  onClick={async () => {
+                    const ok = await run(() =>
+                      KidsService.saveSchedule({
+                        service_date: scheduleForm.service_date,
+                        service_name: scheduleForm.service_name,
+                        class_id: scheduleForm.class_id || null,
+                        person_name: scheduleForm.person_name.trim(),
+                        person_email: scheduleForm.person_email || null,
+                        function_name: scheduleForm.function_name,
+                      })
+                    );
+                    if (ok) setScheduleForm(null);
+                  }}
+                >
+                  Salvar escala
+                </button>
+                <button className={btnGhost} onClick={() => setScheduleForm(null)}>
+                  <X className="w-4 h-4 inline" /> Cancelar
+                </button>
+              </div>
             </div>
           )}
           <div className="space-y-2">
-            {data.team.map((member) => (
-              <div
-                key={member.email}
-                className="flex items-center justify-between bg-zinc-900/60 border border-zinc-800 rounded-xl px-3 py-2.5"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-zinc-100">{member.name || member.email}</p>
-                  {member.name && <p className="text-[11px] text-zinc-500">{member.email}</p>}
+            {data.schedule
+              .filter((s) => s.service_date >= todayStr)
+              .map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between gap-2 bg-zinc-900/60 border border-zinc-800 rounded-xl px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                      <CalendarDays className="w-4 h-4 text-amber-400 shrink-0" />
+                      {new Date(entry.service_date + 'T12:00:00').toLocaleDateString('pt-BR')} · {entry.service_name}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      {entry.person_name} · {functionLabel[entry.function_name]}
+                      {entry.class_id && classById.has(entry.class_id)
+                        ? ` · ${classById.get(entry.class_id)?.name}`
+                        : ' · todas as turmas'}
+                    </p>
+                  </div>
+                  {isAdminOrPastor && (
+                    <button
+                      className="text-zinc-500 hover:text-red-400 cursor-pointer shrink-0"
+                      title="Remover da escala"
+                      disabled={busy}
+                      onClick={() => run(() => KidsService.deleteSchedule(entry.id))}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
-                {isAdminOrPastor && (
-                  <button
-                    className="text-zinc-500 hover:text-red-400 cursor-pointer"
-                    title="Remover da equipe"
-                    disabled={busy}
-                    onClick={() => run(() => KidsService.removeTeamMember(member.email))}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            ))}
-            {data.team.length === 0 && <p className="text-sm text-zinc-500">Equipe ainda não definida.</p>}
+              ))}
+            {data.schedule.filter((s) => s.service_date >= todayStr).length === 0 && (
+              <p className="text-sm text-zinc-500">Nenhuma escala futura cadastrada.</p>
+            )}
           </div>
         </div>
       )}
