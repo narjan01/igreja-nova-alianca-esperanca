@@ -1,6 +1,16 @@
 import { getSupabase } from './supabase';
 import { ChurchMember, ChurchCell, ChurchEvent, ChurchWord, ChurchNews } from '../types';
 
+const asText = (v: unknown): string =>
+  typeof v === 'string' ? v : v == null ? '' : typeof v === 'object' ? String((v as any).name ?? '') : String(v);
+const asPeople = (v: unknown): { name: string; email?: string | null; phone?: string | null }[] =>
+  Array.isArray(v)
+    ? v.map((p: any) => (typeof p === 'string' ? { name: p } : { ...p, name: asText(p?.name) })).filter((p) => p.name)
+    : [];
+const asTextList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.map(asText).filter(Boolean) : v ? [asText(v)].filter(Boolean) : [];
+
+
 export const DEFAULT_WORDS: ChurchWord[] = [
   {
     id: 'palavra-local-1',
@@ -278,7 +288,7 @@ export class ChurchDataService {
           .order('full_name', { ascending: true });
 
         if (!error && data && data.length > 0) {
-          return data as ChurchMember[];
+          return (data as ChurchMember[]).map((m) => ({ ...m, full_name: asText(m.full_name) || 'Sem nome' }));
         }
       } catch (e) {
         console.warn('Erro ao carregar membros do Supabase:', e);
@@ -303,7 +313,16 @@ export class ChurchDataService {
           .order('name', { ascending: true });
 
         if (!error && data && data.length > 0) {
-          return data as ChurchCell[];
+          return (data as ChurchCell[]).map((c) => ({
+            ...c,
+            name: asText(c.name) || 'Célula',
+            category: asText(c.category) || null,
+            address: asText(c.address) || undefined,
+            leaders: asPeople(c.leaders),
+            supervisors: asPeople(c.supervisors),
+            auxiliaries: asPeople(c.auxiliaries),
+            weekdays: asTextList(c.weekdays),
+          }));
         }
       } catch (e) {
         console.warn('Erro ao carregar células do Supabase:', e);
