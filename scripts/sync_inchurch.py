@@ -17,10 +17,24 @@ if os.path.exists(env_file):
                 k, v = line.split("=", 1)
                 os.environ.setdefault(k.strip(), v.strip())
 
-INCHURCH_KEY = os.getenv("INCHURCH_API_KEY", "36e07f73-f366-498f-81a9-6c237e29d42d")
-INCHURCH_SECRET = os.getenv("INCHURCH_API_SECRET", "eyD00jqlxxMH5pk7l8UvdDsZSiMi2o8YA0jDCGMoTXg63JP1hjKnNmMFzpI673yB")
-SUPABASE_URL = os.getenv("VITE_SUPABASE_URL", "https://yzfklvqyveugjlbissmq.supabase.co")
-SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", os.getenv("VITE_SUPABASE_ANON_KEY", ""))
+INCHURCH_KEY = os.getenv("INCHURCH_API_KEY", "")
+INCHURCH_SECRET = os.getenv("INCHURCH_API_SECRET", "")
+SUPABASE_URL = os.getenv("SUPABASE_URL", os.getenv("VITE_SUPABASE_URL", "")).rstrip("/")
+SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+
+# Segredos vivem somente no .env local / variáveis de ambiente.
+# Nunca volte a escrever chave real neste arquivo: o repositório é público
+# e qualquer valor aqui deve ser considerado vazado e rotacionado.
+_missing = [name for name, value in [
+    ("INCHURCH_API_KEY", INCHURCH_KEY),
+    ("INCHURCH_API_SECRET", INCHURCH_SECRET),
+    ("SUPABASE_URL (ou VITE_SUPABASE_URL)", SUPABASE_URL),
+    ("SUPABASE_SERVICE_ROLE_KEY", SUPABASE_KEY),
+] if not value]
+if _missing:
+    print("Erro: defina no .env: " + ", ".join(_missing))
+    print("A service role key é necessária porque a RLS não permite mais escrita anônima.")
+    sys.exit(1)
 
 inchurch_headers = {
     "Authorization": f"Basic {base64.b64encode(f'{INCHURCH_KEY}:{INCHURCH_SECRET}'.encode('utf-8')).decode('utf-8')}",

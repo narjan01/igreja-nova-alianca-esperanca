@@ -26,7 +26,8 @@ import {
 export default function App() {
   const [viewMode, setViewMode] = useState<'church' | 'login' | 'admin' | 'louvor'>('church');
   const [activeTab, setActiveTab] = useState<'financeiro' | 'confra' | 'agenda' | 'github'>('financeiro');
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => AuthService.getCurrentUser());
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [currentPix, setCurrentPix] = useState<PixInfo | null>(null);
   const [relatorioModal, setRelatorioModal] = useState<{ open: boolean; title: string; conteudo: string }>({
     open: false,
@@ -35,22 +36,26 @@ export default function App() {
   });
 
   useEffect(() => {
-    // Detectar parâmetros ou subdomínio
-    const hostname = window.location.hostname.toLowerCase();
-    const urlParams = new URLSearchParams(window.location.search);
-    const viewParam = urlParams.get('view');
+    // Restaura a sessão real do Supabase Auth antes de decidir a tela.
+    let cancelled = false;
+    AuthService.getCurrentUser().then((user) => {
+      if (cancelled) return;
+      setCurrentUser(user);
+      setAuthLoading(false);
 
-    if (viewParam === 'admin' || viewParam === 'login') {
-      if (currentUser) {
-        setViewMode('admin');
+      const hostname = window.location.hostname.toLowerCase();
+      const urlParams = new URLSearchParams(window.location.search);
+      const viewParam = urlParams.get('view');
+
+      if (viewParam === 'admin' || viewParam === 'login') {
+        setViewMode(user ? 'admin' : 'login');
+      } else if (viewParam === 'louvor' || hostname.startsWith('louvor.')) {
+        setViewMode('louvor');
       } else {
-        setViewMode('login');
+        setViewMode('church');
       }
-    } else if (viewParam === 'louvor' || hostname.startsWith('louvor.')) {
-      setViewMode('louvor');
-    } else {
-      setViewMode('church');
-    }
+    });
+    return () => { cancelled = true; };
   }, []);
 
   const handleOpenAdmin = () => {
@@ -66,8 +71,8 @@ export default function App() {
     setViewMode('admin');
   };
 
-  const handleLogout = () => {
-    AuthService.logout();
+  const handleLogout = async () => {
+    await AuthService.logout();
     setCurrentUser(null);
     setViewMode('church');
   };
@@ -84,6 +89,14 @@ export default function App() {
   const openRelatorio = (title: string, conteudo: string) => {
     setRelatorioModal({ open: true, title, conteudo });
   };
+
+  if (authLoading && viewMode !== 'church') {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center text-sm">
+        Verificando acesso...
+      </div>
+    );
+  }
 
   // 1. TELA PRINCIPAL: SITE PÚBLICO DA IGREJA
   if (viewMode === 'church') {
@@ -111,7 +124,6 @@ export default function App() {
         currentUser={currentUser}
         onBackToSite={() => setViewMode('church')}
         onLogout={handleLogout}
-        onSwitchUser={(user) => setCurrentUser(user)}
       />
     );
   }

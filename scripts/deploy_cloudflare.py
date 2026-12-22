@@ -15,10 +15,10 @@ if os.path.exists(env_file):
                 os.environ.setdefault(k.strip(), v.strip())
 
 token = os.getenv("CLOUDFLARE_API_TOKEN", "")
-account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "68cac412a40235c66aa97e42b9d5b6a7")
+account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
 
-if not token:
-    print("Aviso: Defina CLOUDFLARE_API_TOKEN no .env ou nas variáveis de ambiente.")
+if not token or not account_id:
+    print("Aviso: Defina CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID no .env ou nas variáveis de ambiente.")
     sys.exit(1)
 
 env = os.environ.copy()

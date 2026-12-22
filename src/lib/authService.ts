@@ -1,157 +1,143 @@
 import { AuthUser, UserRole } from '../types';
 import { getSupabase } from './supabase';
 
-const STORAGE_KEY = 'ina_auth_user_session';
+// Autenticação real via Supabase Auth.
+// - A senha é conferida no servidor do Supabase, nunca no navegador.
+// - O cargo (role) vem da tabela public.app_profiles, protegida por RLS:
+//   cada usuário só lê o próprio perfil; só admin lê/altera os demais.
+// - Não existe login "offline", senha padrão nem hash no código-fonte.
+// - A sessão é o token do Supabase Auth, não um JSON editável no
+//   localStorage. Editar dados locais não concede acesso a nada, porque
+//   quem decide o que pode ser lido/escrito é a RLS do banco.
 
-async function computeSha256(message: string): Promise<string> {
-  const msgBuffer = new TextEncoder().encode(message.trim());
-  const hashBuffer = await window.crypto.subtle.digest('SHA-256', msgBuffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+// Chaves do login antigo (client-side). São apagadas na inicialização
+// para não deixar sessão falsa nem dados pessoais em cache no aparelho.
+const LEGACY_STORAGE_KEYS = [
+  'ina_auth_user_session',
+  'cached_church_members',
+  'cached_church_cells',
+  'SUPABASE_CUSTOM_URL',
+  'SUPABASE_CUSTOM_KEY',
+];
 
-// Hashes criptográficos de contingência offline
-const OFFLINE_ROLE_HASHES: Record<string, { hash: string; user: AuthUser }> = {
-  admin: {
-    hash: '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9',
-    user: {
-      id: 'usr_admin',
-      username: 'admin',
-      name: 'Administrador Geral',
-      email: 'admin@novaliancaesperancajp.com.br',
-      role: 'admin',
-      isLouvorMember: true
-    }
-  },
-  pastor: {
-    hash: 'a3d0f04c643b44b25dfc558b387ba13697ebba3e18a4a27546ef27d0c3eb1dfd',
-    user: {
-      id: 'usr_pastor',
-      username: 'pastor',
-      name: 'Pastor Ministerial',
-      email: 'pastor@novaliancaesperancajp.com.br',
-      role: 'pastor',
-      isLouvorMember: true
-    }
-  },
-  'supervisor.jovens': {
-    hash: '57562089408bcf15ab54cb72cf7c865181dc225c572a159f8a329d479155b111',
-    user: {
-      id: 'usr_sup_jovens',
-      username: 'supervisor.jovens',
-      name: 'Gilson Nóbrega (Sup. Jovens/Adolescentes)',
-      email: 'gilson.nobrega006@gmail.com',
-      role: 'supervisor',
-      network: 'Jovens',
-      supervisorName: 'Gilson Antonio de Araújo Nóbrega',
-      isLouvorMember: false
-    }
-  },
-  'supervisor.adultos': {
-    hash: '57562089408bcf15ab54cb72cf7c865181dc225c572a159f8a329d479155b111',
-    user: {
-      id: 'usr_sup_adultos',
-      username: 'supervisor.adultos',
-      name: 'Aurenir & Glefeston (Sup. Adultos)',
-      email: 'aureniraraujo28@gmail.com',
-      role: 'supervisor',
-      network: 'Adultos',
-      supervisorName: 'Aurenir',
-      isLouvorMember: false
-    }
-  },
-  louvor: {
-    hash: 'a575a7fc4d6e90141b7dd6158e87adbf61b96a84c688cff846e49e29a9a0f5d5',
-    user: {
-      id: 'usr_louvor',
-      username: 'louvor',
-      name: 'Ministério de Louvor',
-      email: 'louvor@novaliancaesperancajp.com.br',
-      role: 'louvor',
-      isLouvorMember: true
-    }
+export const purgeLegacyLocalData = (): void => {
+  try {
+    LEGACY_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // localStorage indisponível: nada a limpar.
   }
 };
 
-export class AuthService {
-  static async login(identifier: string, pass: string): Promise<{ success: boolean; user?: AuthUser; message?: string }> {
-    const cleanId = identifier.trim().toLowerCase();
-    const cleanPass = pass.trim();
+interface AppProfileRow {
+  id: string;
+  username: string | null;
+  name: string;
+  email: string;
+  role: UserRole;
+  network: string | null;
+  supervisor_name: string | null;
+  is_louvor_member: boolean | null;
+}
 
-    if (!cleanId || !cleanPass) {
-      return { success: false, message: 'Informe o usuário e a senha.' };
+const profileToAuthUser = (row: AppProfileRow): AuthUser => ({
+  id: row.id,
+  username: row.username || row.email,
+  name: row.name,
+  email: row.email,
+  role: row.role,
+  network: row.network || undefined,
+  supervisorName: row.supervisor_name || undefined,
+  isLouvorMember: Boolean(row.is_louvor_member),
+});
+
+export class AuthService {
+  private static async fetchProfile(userId: string): Promise<AuthUser | null> {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+
+    const { data, error } = await supabase
+      .from('app_profiles')
+      .select('id, username, name, email, role, network, supervisor_name, is_louvor_member')
+      .eq('id', userId)
+      .single();
+
+    if (error || !data) return null;
+    return profileToAuthUser(data as AppProfileRow);
+  }
+
+  static async login(
+    email: string,
+    password: string
+  ): Promise<{ success: boolean; user?: AuthUser; message?: string }> {
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail || !password) {
+      return { success: false, message: 'Informe o e-mail e a senha.' };
+    }
+    if (!cleanEmail.includes('@')) {
+      return {
+        success: false,
+        message: 'Use o e-mail cadastrado na liderança (não há mais usuário/senha padrão).',
+      };
+    }
+
+    const supabase = getSupabase();
+    if (!supabase) {
+      return { success: false, message: 'Serviço de autenticação não configurado.' };
     }
 
     try {
-      const inputHash = await computeSha256(cleanPass);
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
 
-      // 1. Tentar autenticação via Supabase
-      const supabase = getSupabase();
-      if (supabase) {
-        const { data, error } = await supabase
-          .from('app_users')
-          .select('*')
-          .or(`username.ilike.${cleanId},email.ilike.${cleanId}`)
-          .limit(1);
-
-        if (!error && data && data.length > 0) {
-          const dbUser = data[0];
-          if (dbUser.password_hash === inputHash) {
-            const authUser: AuthUser = {
-              id: dbUser.id,
-              username: dbUser.username,
-              name: dbUser.name,
-              email: dbUser.email,
-              role: dbUser.role as UserRole,
-              network: dbUser.network,
-              supervisorName: dbUser.supervisor_name,
-              isLouvorMember: dbUser.is_louvor_member
-            };
-            this.setCurrentUser(authUser);
-            return { success: true, user: authUser };
-          }
-        }
+      if (error || !data.user) {
+        return { success: false, message: 'E-mail ou senha incorretos.' };
       }
 
-      // 2. Fallback de contingência por hash
-      const fallback = OFFLINE_ROLE_HASHES[cleanId];
-      if (fallback && fallback.hash === inputHash) {
-        this.setCurrentUser(fallback.user);
-        return { success: true, user: fallback.user };
+      const user = await this.fetchProfile(data.user.id);
+      if (!user) {
+        // Conta existe no Auth, mas sem perfil/cargo liberado: sem acesso.
+        await supabase.auth.signOut();
+        return {
+          success: false,
+          message: 'Sua conta ainda não tem cargo liberado no painel. Fale com o administrador.',
+        };
       }
 
-      return { success: false, message: 'Usuário ou senha incorretos.' };
+      purgeLegacyLocalData();
+      return { success: true, user };
     } catch (err) {
       console.error('Erro na autenticação:', err);
       return { success: false, message: 'Falha ao autenticar. Tente novamente.' };
     }
   }
 
-  static getCurrentUser(): AuthUser | null {
+  /** Restaura a sessão real do Supabase Auth, se houver. */
+  static async getCurrentUser(): Promise<AuthUser | null> {
+    purgeLegacyLocalData();
+    const supabase = getSupabase();
+    if (!supabase) return null;
+
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        return JSON.parse(stored) as AuthUser;
+      const { data, error } = await supabase.auth.getSession();
+      if (error || !data.session?.user) return null;
+      return await this.fetchProfile(data.session.user.id);
+    } catch {
+      return null;
+    }
+  }
+
+  static async logout(): Promise<void> {
+    purgeLegacyLocalData();
+    const supabase = getSupabase();
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Sessão local já foi limpa acima.
       }
-    } catch {
-      // Ignora falhas de parse
-    }
-    return null;
-  }
-
-  static setCurrentUser(user: AuthUser): void {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
-    } catch (e) {
-      console.warn('Erro ao salvar sessão local:', e);
-    }
-  }
-
-  static logout(): void {
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignora
     }
   }
 
