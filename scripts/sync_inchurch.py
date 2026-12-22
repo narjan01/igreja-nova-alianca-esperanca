@@ -78,7 +78,11 @@ def delete_stale(table, current_ids):
         return
     id_list = ",".join(str(i) for i in ids)
     try:
-        status = _supabase_request("DELETE", f"{table}?id=not.in.({id_list})")
+        # raw_data=not.is.null protege registros locais (ex.: célula nova
+        # ainda não cadastrada na inChurch) de serem apagados pela sync.
+        status = _supabase_request(
+            "DELETE", f"{table}?id=not.in.({id_list})&raw_data=not.is.null"
+        )
         print(f"🧹 {table}: registros excluídos na inChurch removidos (HTTP {status}).")
     except urllib.error.HTTPError as e:
         ERRORS.append(f"{table} delete: HTTP {e.code}")

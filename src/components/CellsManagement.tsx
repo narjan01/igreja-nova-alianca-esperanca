@@ -11,6 +11,7 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [roster, setRoster] = useState<{ cell_id: number; display_name: string; role: string }[]>([]);
 
   useEffect(() => {
     loadCells();
@@ -20,6 +21,7 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
     setLoading(true);
     const data = await ChurchDataService.getCells();
     setCells(data);
+    setRoster(await ChurchDataService.getCellRoster());
     setLoading(false);
   };
 
@@ -244,6 +246,26 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
                       </span>
                     </div>
                   )}
+
+                  {/* Membros da célula */}
+                  {(() => {
+                    const members = roster.filter((r) => r.cell_id === cell.id && r.role === 'member');
+                    if (members.length === 0) return null;
+                    return (
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block">
+                          Membros ({members.length})
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {members.map((m, idx) => (
+                            <span key={idx} className="text-[11px] bg-zinc-950 border border-zinc-800 text-zinc-300 px-2 py-0.5 rounded-full">
+                              {m.display_name}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Dia da semana */}
                   {cell.weekdays && cell.weekdays.length > 0 && (
