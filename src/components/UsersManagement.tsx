@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ShieldCheck, Search, UserPlus, Trash2, Mail, Music, RefreshCw, CheckCircle2, Clock, Wallet, KeyRound,
+  ShieldCheck, Search, UserPlus, Trash2, Mail, Music, RefreshCw, CheckCircle2, Clock, Wallet, KeyRound, Baby,
 } from 'lucide-react';
 import { AuthUser } from '../types';
 import {
@@ -30,6 +30,7 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
   const [inviteRole, setInviteRole] = useState<ManagedRole>('leader');
   const [inviteLouvor, setInviteLouvor] = useState(false);
   const [inviteTesoureiro, setInviteTesoureiro] = useState(false);
+  const [inviteKids, setInviteKids] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [memberOptions, setMemberOptions] = useState<MemberOption[]>([]);
 
@@ -85,10 +86,10 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
     try {
       await inviteManagedUser({
         name: inviteName.trim(), email: inviteEmail.trim(),
-        role: inviteRole, is_louvor_member: inviteLouvor, is_tesoureiro: inviteTesoureiro,
+        role: inviteRole, is_louvor_member: inviteLouvor, is_tesoureiro: inviteTesoureiro, is_kids_team_member: inviteKids,
       });
       setNotice(`Convite enviado para ${inviteEmail.trim()} como ${roleLabel(inviteRole)}.`);
-      setInviteName(''); setInviteEmail(''); setInviteLouvor(false); setInviteTesoureiro(false);
+      setInviteName(''); setInviteEmail(''); setInviteLouvor(false); setInviteTesoureiro(false); setInviteKids(false);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao convidar');
@@ -197,6 +198,16 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
             />
             <span className="text-sm text-zinc-200 flex items-center gap-1.5">
               <Wallet className="w-4 h-4 text-emerald-400" /> Também é Tesoureiro (Financeiro)
+            </span>
+          </label>
+          <label className="flex items-end gap-2 pb-2.5 cursor-pointer">
+            <input
+              type="checkbox" checked={inviteKids}
+              onChange={(e) => setInviteKids(e.target.checked)}
+              className="w-4 h-4 accent-amber-500"
+            />
+            <span className="text-sm text-zinc-200 flex items-center gap-1.5">
+              <Baby className="w-4 h-4 text-amber-400" /> Também é da Equipe Kids (check-in/out)
             </span>
           </label>
         </div>
@@ -350,6 +361,24 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
                     />
                     <span className="text-xs text-zinc-300 flex items-center gap-1">
                       <Wallet className="w-3.5 h-3.5 text-emerald-400" /> Tesoureiro
+                    </span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={user.is_kids_team_member}
+                      disabled={busyId === user.id}
+                      onChange={(e) => act(
+                        user.id,
+                        () => updateManagedUser(user.id, { is_kids_team_member: e.target.checked }),
+                        e.target.checked
+                          ? `${user.name || user.email} entrou na Equipe Kids (check-in/out).`
+                          : `${user.name || user.email} saiu da Equipe Kids.`,
+                      )}
+                      className="w-4 h-4 accent-amber-500"
+                    />
+                    <span className="text-xs text-zinc-300 flex items-center gap-1">
+                      <Baby className="w-3.5 h-3.5 text-amber-400" /> Kids
                     </span>
                   </label>
                 </div>

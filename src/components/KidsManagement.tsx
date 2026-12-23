@@ -57,7 +57,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
   const [data, setData] = useState<KidsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'checkin' | 'criancas' | 'turmas' | 'escala'>(
-    currentUser.role === 'admin' || currentUser.role === 'pastor' || currentUser.role === 'kids' ? 'checkin' : 'criancas',
+    currentUser.role === 'admin' || currentUser.role === 'pastor' || currentUser.role === 'kids' || currentUser.isKidsTeam ? 'checkin' : 'criancas',
   );
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
@@ -79,10 +79,10 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
     function_name: KidsFunction;
   } | null>(null);
   const [lastCode, setLastCode] = useState<{ childName: string; code: string; className?: string } | null>(null);
-  const [checkout, setCheckout] = useState<Record<string, { code: string; pickedUpBy: string }>>({});
+  const [checkout, setCheckout] = useState<Record<string, { code: string; pickedUpBy: string; score: number | null; notes: string }>>({});
 
   const isAdminOrPastor = currentUser.role === 'admin' || currentUser.role === 'pastor';
-  const isTeam = isAdminOrPastor || currentUser.role === 'kids';
+  const isTeam = isAdminOrPastor || currentUser.role === 'kids' || Boolean(currentUser.isKidsTeam);
   const todayStr = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD local
 
   const load = async () => {
@@ -258,7 +258,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
             {present.map((checkin) => {
               const child = childById.get(checkin.child_id);
               const cls = checkin.class_id ? classById.get(checkin.class_id) : undefined;
-              const form = checkout[checkin.id] || { code: '', pickedUpBy: '' };
+              const form = checkout[checkin.id] || { code: '', pickedUpBy: '', score: null, notes: '' };
               const codeOk = form.code.trim().toUpperCase() === checkin.security_code;
               const pickupGuardians = child ? guardiansOf(child.id).filter((g) => g.can_pickup) : [];
               return (
@@ -301,12 +301,44 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                           setCheckout({ ...checkout, [checkin.id]: { ...form, pickedUpBy: e.target.value } })
                         }
                       />
+                      <div className="w-full flex flex-wrap items-center gap-2 pt-1">
+                        <span className="text-[11px] font-bold text-zinc-400">Comportamento:</span>
+                        {[
+                          { score: 0, emoji: '😢', label: '0' },
+                          { score: 1, emoji: '😕', label: '1' },
+                          { score: 2, emoji: '😐', label: '2' },
+                          { score: 3, emoji: '🙂', label: '3' },
+                          { score: 4, emoji: '😄', label: '4' },
+                          { score: 5, emoji: '🤩', label: '5' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.score}
+                            type="button"
+                            title={`Nota ${opt.score} de 5`}
+                            onClick={() => setCheckout({ ...checkout, [checkin.id]: { ...form, score: opt.score } })}
+                            className={`text-xl leading-none rounded-lg px-1.5 py-1 border transition ${
+                              form.score === opt.score
+                                ? 'border-amber-400 bg-amber-500/15 scale-110'
+                                : 'border-zinc-800 opacity-50 hover:opacity-100'
+                            }`}
+                          >
+                            {opt.emoji}
+                            <span className="block text-[9px] font-bold text-zinc-400">{opt.label}</span>
+                          </button>
+                        ))}
+                        <input
+                          className="flex-1 min-w-40 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-amber-500"
+                          placeholder="Observação (opcional)"
+                          value={form.notes}
+                          onChange={(e) => setCheckout({ ...checkout, [checkin.id]: { ...form, notes: e.target.value } })}
+                        />
+                      </div>
                       <button
                         className={btnPrimary}
                         disabled={busy || !codeOk}
-                        title={!codeOk ? 'Digite o código de retirada do responsável' : 'Confirmar retirada'}
+                        title={!codeOk ? 'Digite o código de retirada do responsável' : 'Confirmar retirada e enviar e-mail ao responsável'}
                         onClick={() =>
-                          run(() => KidsService.checkOut(checkin.id, currentUser.email, form.pickedUpBy || undefined))
+                          run(() => KidsService.checkOut(checkin.id, currentUser.email, form.pickedUpBy || undefined, form.score, form.notes || undefined))
                         }
                       >
                         <LogOut className="w-4 h-4 inline -mt-0.5" /> Retirada

@@ -211,7 +211,13 @@ export class KidsService {
     return error ? error.message : null;
   }
 
-  static async checkOut(checkinId: string, byEmail: string, pickedUpBy?: string): Promise<string | null> {
+  static async checkOut(
+    checkinId: string,
+    byEmail: string,
+    pickedUpBy?: string,
+    behaviorScore?: number | null,
+    checkoutNotes?: string,
+  ): Promise<string | null> {
     const supabase = getSupabase();
     if (!supabase) return 'Supabase não configurado.';
     const { error } = await supabase
@@ -220,9 +226,17 @@ export class KidsService {
         checked_out_at: new Date().toISOString(),
         checked_out_by: byEmail,
         picked_up_by: pickedUpBy || null,
+        behavior_score: behaviorScore ?? null,
+        checkout_notes: checkoutNotes || null,
       })
       .eq('id', checkinId);
-    return error ? error.message : null;
+    if (error) return error.message;
+    // E-mail automático ao responsável com avaliação, hora e quem retirou
+    const { error: fnError } = await supabase.functions.invoke('send-kids-checkout-email', {
+      body: { checkin_id: checkinId },
+    });
+    if (fnError) return `Retirada registrada, mas o e-mail ao responsável não saiu: ${fnError.message}`;
+    return null;
   }
 
   static async saveSchedule(input: Partial<KidsScheduleEntry>): Promise<string | null> {

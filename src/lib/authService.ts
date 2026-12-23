@@ -38,6 +38,7 @@ interface AppProfileRow {
   supervisor_name: string | null;
   is_louvor_member: boolean | null;
   is_tesoureiro: boolean | null;
+  is_kids_team_member: boolean | null;
 }
 
 const profileToAuthUser = (row: AppProfileRow): AuthUser => ({
@@ -50,6 +51,7 @@ const profileToAuthUser = (row: AppProfileRow): AuthUser => ({
   supervisorName: row.supervisor_name || undefined,
   isLouvorMember: Boolean(row.is_louvor_member),
   isTesoureiro: Boolean(row.is_tesoureiro),
+  isKidsTeam: Boolean(row.is_kids_team_member),
 });
 
 export class AuthService {
@@ -59,7 +61,7 @@ export class AuthService {
 
     const { data, error } = await supabase
       .from('app_profiles')
-      .select('id, username, name, email, role, network, supervisor_name, is_louvor_member, is_tesoureiro')
+      .select('id, username, name, email, role, network, supervisor_name, is_louvor_member, is_tesoureiro, is_kids_team_member')
       .eq('id', userId)
       .single();
 
@@ -177,7 +179,7 @@ export class AuthService {
         return user.role === 'pastor' || Boolean(user.isTesoureiro);
       case 'trilhas':
       case 'kids':
-        return true; // toda pessoa com perfil acessa (RLS filtra o alcance)
+        return true; // toda pessoa com perfil acessa (RLS filtra o alcance; equipe pela flag)
       default:
         return false;
     }
