@@ -1,0 +1,22 @@
+name: Sync inChurch
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sincronizar eventos, células e membros
+        env:
+          INCHURCH_API_KEY: ${{ secrets.INCHURCH_API_KEY }}
+          INCHURCH_API_SECRET: ${{ secrets.INCHURCH_API_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/sync_inchurch.py
