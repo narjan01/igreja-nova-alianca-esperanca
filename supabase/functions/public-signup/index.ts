@@ -1,5 +1,5 @@
-// Edge Function: e-mail em lote da escala da célula.
-// Chamada pelo painel (admin/pastor) ao salvar; envia para líderes e membros da célula.
+// Edge Function: cadastro público de visitante/membro + exportação inChurch.
+// Ações: cells, signup (cria conta + e-mail de confirmação), complete (exporta após confirmar).
 // Envia via SMTP da Umbler (segredos SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS
 // nas Edge Functions do Supabase, caixa contato@novaliancaesperancajp.com.br).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
