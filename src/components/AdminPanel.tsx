@@ -12,6 +12,7 @@ import { AgendaTab } from './AgendaTab';
 import { GitHubTab } from './GitHubTab';
 import { TrailsManagement } from './TrailsManagement';
 import { KidsManagement } from './KidsManagement';
+import { SchedulesManagement } from './SchedulesManagement';
 import { 
   Users, 
   Home, 
@@ -31,7 +32,8 @@ import {
   Sparkles,
   ChevronDown,
   Route,
-  Baby
+  Baby,
+  ClipboardList
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -40,7 +42,7 @@ interface AdminPanelProps {
   onLogout: () => void;
 }
 
-type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'integracoes';
+type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'integracoes';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   currentUser, 
@@ -54,6 +56,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const canAccessLouvor = AuthService.hasAccess(currentUser, 'louvor');
   const canAccessTrilhas = AuthService.hasAccess(currentUser, 'trilhas');
   const canAccessKids = AuthService.hasAccess(currentUser, 'kids');
+  const canAccessEscalas = AuthService.hasAccess(currentUser, 'escalas');
   const canAccessIntegracoes = currentUser.role === 'admin';
 
   // Determinar o módulo inicial baseado nas permissões do usuário
@@ -244,6 +247,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </button>
             )}
 
+            {/* MÓDULO 7: ESCALAS (admin e pastor) */}
+            {canAccessEscalas && (
+              <button
+                onClick={() => setActiveModule('escalas')}
+                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  activeModule === 'escalas'
+                    ? 'bg-amber-600 text-white shadow-md shadow-amber-950/60'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                }`}
+              >
+                <ClipboardList className="w-4 h-4" />
+                <span>Escalas</span>
+              </button>
+            )}
+
             {/* INTEGRAÇÕES TÉCNICAS (Exclusivo Administrador Geral) */}
             {canAccessIntegracoes && (
               <button
@@ -394,6 +412,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {activeModule === 'kids' && canAccessKids && (
           <ErrorBoundary key={'kids'} moduleName="Kids">
           <KidsManagement currentUser={currentUser} />
+          </ErrorBoundary>
+        )}
+
+        {/* MÓDULO 7: ESCALAS */}
+        {activeModule === 'escalas' && canAccessEscalas && (
+          <ErrorBoundary key={'escalas'} moduleName="Escalas">
+          <SchedulesManagement currentUser={currentUser} />
           </ErrorBoundary>
         )}
 
