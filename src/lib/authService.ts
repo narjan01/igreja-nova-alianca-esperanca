@@ -65,6 +65,21 @@ export class AuthService {
     return profileToAuthUser(data as AppProfileRow);
   }
 
+  /** Envia e-mail de recuperação de senha (Supabase Auth). */
+  static async requestPasswordReset(email: string): Promise<{ success: boolean; message: string }> {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail.includes('@')) {
+      return { success: false, message: 'Informe o e-mail cadastrado para receber o link de recuperação.' };
+    }
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, message: 'Serviço de autenticação não configurado.' };
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: window.location.origin,
+    });
+    if (error) return { success: false, message: 'Não foi possível enviar agora. Tente novamente em alguns minutos.' };
+    return { success: true, message: 'Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.' };
+  }
+
   static async login(
     email: string,
     password: string

@@ -54,6 +54,16 @@ function formatDate(iso: string): string {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+/** Data do culto vem no título (dd/mm/aaaa); published_at é a publicação. */
+function sermonDate(sermon: Sermon): string {
+  const m = sermon.title.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (m) {
+    const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+  return formatDate(sermon.published_at);
+}
+
 /* ------------------------------------------------------------------ */
 
 export default function SermonsSection() {
@@ -101,7 +111,15 @@ export default function SermonsSection() {
 
   const current = sermons[slide] || sermons[0] || null;
 
-  if (sermons.length === 0 && !playing) return null;
+  if (sermons.length === 0 && !playing) {
+    // Skeleton com a altura da seção para não empurrar o conteúdo (CLS)
+    return (
+      <section id="pregacoes" className="max-w-6xl mx-auto px-4 sm:px-6 w-full space-y-4 sm:space-y-6 scroll-mt-[68px] lg:scroll-mt-32" aria-hidden="true">
+        <div className="h-8 w-64 rounded-xl bg-zinc-900 animate-pulse" />
+        <div className="w-full aspect-[16/9] sm:aspect-[21/9] rounded-3xl bg-zinc-900 animate-pulse" />
+      </section>
+    );
+  }
 
   const open = (sermon: Sermon) => {
     setPlaying(sermon);
@@ -149,7 +167,8 @@ export default function SermonsSection() {
               <div className="relative aspect-video sm:aspect-[21/9] overflow-hidden">
                 <img
                   key={current.video_id}
-                  src={current.thumbnail_url || `https://i.ytimg.com/vi/${current.video_id}/hqdefault.jpg`}
+                  src={`https://i.ytimg.com/vi/${current.video_id}/maxresdefault.jpg`}
+                  onError={(e) => { const img = e.currentTarget; if (!img.src.includes('hqdefault')) img.src = `https://i.ytimg.com/vi/${current.video_id}/hqdefault.jpg`; }}
                   alt={current.title}
                   className="w-full h-full object-cover animate-in fade-in duration-700"
                 />
@@ -162,7 +181,7 @@ export default function SermonsSection() {
                 <span className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 space-y-1.5">
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/90 bg-red-600/90 rounded-full px-2.5 py-0.5">
                     <CalendarDays className="w-3 h-3" />
-                    {formatDate(current.published_at)} · {slide + 1} de {sermons.length}
+                    {sermonDate(current)} · {slide + 1} de {sermons.length}
                   </span>
                   <span className="block text-lg sm:text-2xl font-black text-white leading-tight line-clamp-2">
                     {current.title}
@@ -228,7 +247,7 @@ export default function SermonsSection() {
                       </h3>
                       <p className="text-xs text-zinc-400 inline-flex items-center gap-1">
                         <CalendarDays className="w-3.5 h-3.5" />
-                        {formatDate(playing.published_at)} · Nova Aliança Esperança
+                        {sermonDate(playing)} · Nova Aliança Esperança
                       </p>
                     </div>
                     <button

@@ -55,12 +55,12 @@ def fetch_sermons():
             continue
         group = entry.find("media:group", NS)
         description = ""
-        thumbnail = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+        thumbnail = f"https://i.ytimg.com/vi/{video_id}/maxresdefault.jpg"
         if group is not None:
             description = group.findtext("media:description", default="", namespaces=NS) or ""
             thumb = group.find("media:thumbnail", NS)
             if thumb is not None and thumb.get("url"):
-                thumbnail = thumb.get("url").replace("i2.ytimg.com", "i.ytimg.com")
+                thumbnail = f"https://i.ytimg.com/vi/{video_id}/maxresdefault.jpg"
         sermons.append({
             "video_id": video_id,
             "title": (entry.findtext("atom:title", default="", namespaces=NS) or "").strip(),

@@ -111,6 +111,16 @@ const sundayServiceFor = (date: Date) => {
 
 
 /** Cultos fixos ordenados pela próxima ocorrência (hoje primeiro). */
+/** Descrição vazia/placeholder da inChurch vira convite genérico. */
+const cleanEventDescription = (description?: string | null): string => {
+  const text = (description || '').replace(/\s+/g, ' ').trim()
+    .replace(/\.{4,}$/, '…');
+  if (!text || /^descri(ç|c)(ã|a)o\.?$/i.test(text)) {
+    return 'Clique para conferir todos os detalhes e informações deste momento especial conosco.';
+  }
+  return text;
+};
+
 const sortedWeeklySchedule = () =>
   WEEKLY_SCHEDULE.map((item) => {
     const next = nextOccurrence(item.weekday, item.time);
@@ -127,7 +137,26 @@ const sortedWeeklySchedule = () =>
 export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({ 
   onGoToAdmin 
 }) => {
-  const [activeTab, setActiveTab] = useState<TabType>('inicio');
+  const tabFromHash = (): TabType => {
+    const h = window.location.hash.replace('#', '');
+    return (['sobre', 'missao', 'pilares'] as TabType[]).includes(h as TabType)
+      ? (h as TabType) : 'inicio';
+  };
+  const [activeTab, setActiveTabState] = useState<TabType>(() =>
+    typeof window === 'undefined' ? 'inicio' : tabFromHash());
+  const setActiveTab = (tab: TabType) => {
+    setActiveTabState(tab);
+    const hash = tab === 'inicio' ? '' : `#${tab}`;
+    if (window.location.hash !== hash) {
+      history.pushState(null, '', `${window.location.pathname}${hash}`);
+    }
+    window.scrollTo({ top: 0 });
+  };
+  useEffect(() => {
+    const onPop = () => { setActiveTabState(tabFromHash()); window.scrollTo({ top: 0 }); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [events, setEvents] = useState<ChurchEvent[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState<ChurchEvent | null>(null);
@@ -337,6 +366,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans selection:bg-blue-500/30 selection:text-blue-200">
+      <h1 className="sr-only">Igreja Nova Aliança Esperança — João Pessoa / PB</h1>
       
       {/* Top Navbar */}
       <nav className="border-b border-blue-900/40 bg-zinc-950/90 backdrop-blur-md sticky top-0 z-40">
@@ -569,61 +599,6 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
       </nav>
 
       {/* ========================================================================= */}
-      {/* SELEÇÃO DE ABAS RÁPIDA (SUB-BAR DESKTOP & MOBILE)                         */}
-      {/* ========================================================================= */}
-      <div className="hidden lg:block border-b border-zinc-800/80 bg-zinc-900/50 backdrop-blur-sm sticky top-[61px] z-30">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-start sm:justify-center gap-2 overflow-x-auto scrollbar-none">
-          <button
-            onClick={() => setActiveTab('inicio')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'inicio'
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-950/60'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Página Principal & Cultos</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('sobre')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'sobre'
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-950/60'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
-            }`}
-          >
-            <Church className="w-3.5 h-3.5" />
-            <span>Sobre Nós</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('missao')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'missao'
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-950/60'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>Missão & Visão</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('pilares')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'pilares'
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-950/60'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Os 7 Pilares</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
       {/* ABA 1: INÍCIO (BANNER PANORÂMICO + PROGRAMAÇÃO DESLIZANTE + ONDE ESTAMOS) */}
       {/* ========================================================================= */}
       {activeTab === 'inicio' && (
@@ -782,7 +757,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                         <Newspaper className="w-20 h-20 text-zinc-700" />
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/75 to-transparent"></div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/95 via-zinc-950/35 to-transparent"></div>
                   </div>
 
                   {/* Badges Topo */}
@@ -1054,9 +1029,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                     </h3>
 
                     <p className="hidden sm:line-clamp-2 text-xs sm:text-sm text-zinc-200 leading-relaxed drop-shadow max-w-3xl">
-                      {currentEvent.description
-                        ? currentEvent.description.replace(/\n+/g, ' ')
-                        : 'Clique para conferir todos os detalhes e informações deste momento especial conosco.'}
+                      {cleanEventDescription(currentEvent.description)}
                     </p>
 
                     <div className="pt-1 flex flex-wrap items-center gap-2 sm:gap-3">
@@ -1350,7 +1323,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
               O que nos move e para onde caminhamos
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400">
-              As frases abaixo foram organizadas editorialmente a partir dos conteúdos oficiais encontrados.
+              Missão, visão, propósito e valores que guiam a Nova Aliança Esperança.
             </p>
           </div>
 
@@ -1608,7 +1581,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
       )}
 
       {/* Footer com Logo sem fundo branco e Redes Sociais */}
-      <footer className="border-t border-zinc-800/80 pt-8 pb-[calc(64px+env(safe-area-inset-bottom)+32px)] lg:pb-8 text-center text-xs text-zinc-500 space-y-4 px-4 mt-auto">
+      <footer className="border-t border-zinc-800/80 pt-8 pb-[calc(64px+env(safe-area-inset-bottom)+32px)] lg:pb-8 text-center text-xs text-zinc-400 space-y-4 px-4 mt-auto">
         <div className="flex items-center justify-center gap-3">
           <img src="/logo.png" alt="Logo" className="w-8 h-8 object-contain filter drop-shadow-md" />
           <span className="font-black text-zinc-200 text-sm tracking-tight">Igreja Nova Aliança Esperança</span>
@@ -1647,7 +1620,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
         </div>
 
         <p>&copy; {new Date().getFullYear()} Igreja Nova Aliança Esperança — João Pessoa / PB</p>
-        <p className="text-[11px] text-zinc-600">
+        <p className="text-[11px] text-zinc-400">
           R. Joaquim Monteiro de Franca, 457 - Gramame / Colinas do Sul
         </p>
       </footer>
