@@ -1,7 +1,7 @@
 import { getSupabase } from './supabase';
 
 export type ManagedRole =
-  | 'admin' | 'pastor' | 'supervisor' | 'leader' | 'louvor' | 'kids' | 'member';
+  | 'admin' | 'pastor' | 'supervisor' | 'leader' | 'louvor' | 'kids' | 'member' | 'visitor';
 
 export const ROLE_OPTIONS: { value: ManagedRole; label: string; hint: string }[] = [
   { value: 'admin', label: 'Administrador', hint: 'Acesso total, incluindo usuários' },
@@ -10,7 +10,8 @@ export const ROLE_OPTIONS: { value: ManagedRole; label: string; hint: string }[]
   { value: 'leader', label: 'Líder de célula', hint: 'Somente a própria célula' },
   { value: 'louvor', label: 'Ministério de Louvor', hint: 'Financeiro, confraternização e agenda do louvor' },
   { value: 'kids', label: 'Equipe Kids', hint: 'Módulo Kids (check-in e turmas)' },
-  { value: 'member', label: 'Membro', hint: 'Trilhas e conteúdo interno básico' },
+  { value: 'member', label: 'Membro', hint: 'Minha Área: célula, trilhas e filhos no Kids' },
+  { value: 'visitor', label: 'Visitante', hint: 'Só Kids e opção de se tornar membro' },
 ];
 
 export interface ManagedUser {

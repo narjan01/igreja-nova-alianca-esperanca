@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Home, Users, Route, Baby, Plus, MapPin, Crown } from 'lucide-react';
 import { AuthUser } from '../types';
 import { MyCell, MyChild, getMyCells, getMyChildren, registerMyChild, getMyTrailsSummary } from '../lib/memberService';
+import { MemberSignupForm } from './SignupForms';
+import { getSupabase } from '../lib/supabase';
 
 const inputCls = 'w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-500/60';
 
@@ -15,6 +17,8 @@ export const MemberHome: React.FC<{
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [showChildForm, setShowChildForm] = useState(false);
+  const [showMemberForm, setShowMemberForm] = useState(false);
+  const isVisitor = currentUser.role === 'visitor';
   const [childForm, setChildForm] = useState({
     name: '', birthDate: '', allergies: '', restrictions: '', notes: '',
     relationship: 'Mãe/Pai', phone: '',
@@ -31,7 +35,11 @@ export const MemberHome: React.FC<{
     setTrails(t);
     setLoading(false);
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    // Finaliza cadastro confirmado por e-mail e exporta para a inChurch, se pendente
+    getSupabase()?.functions.invoke('public-signup', { body: { action: 'complete' } }).catch(() => {});
+  }, []);
 
   const handleRegisterChild = async () => {
     if (!childForm.name.trim()) {
@@ -73,7 +81,29 @@ export const MemberHome: React.FC<{
       {notice && <p className="text-xs font-semibold text-emerald-400">{notice}</p>}
       {loading && <p className="text-sm text-zinc-400">Carregando sua área…</p>}
 
+      {isVisitor && (
+        <section className="rounded-2xl bg-blue-600/10 border border-blue-500/30 p-4 sm:p-5 space-y-3">
+          <h3 className="text-base font-black text-white">Quer fazer parte da família?</h3>
+          <p className="text-sm text-zinc-400">
+            Como visitante você acompanha suas crianças no Kids. Ao se tornar membro, você entra para uma célula,
+            acessa as trilhas e faz parte oficialmente da Nova Aliança Esperança.
+          </p>
+          {!showMemberForm ? (
+            <button onClick={() => setShowMemberForm(true)}
+              className="rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-black px-4 py-2.5">
+              Me tornar membro
+            </button>
+          ) : (
+            <MemberSignupForm
+              onBack={() => setShowMemberForm(false)}
+              prefill={{ name: currentUser.name, email: currentUser.email, passwordless: true }}
+            />
+          )}
+        </section>
+      )}
+
       {/* MINHA CÉLULA */}
+      {!isVisitor && (<>
       <section className="space-y-3">
         <h3 className="text-base font-black text-white flex items-center gap-2">
           <Users className="w-5 h-5 text-sky-400" /> Minha célula
@@ -144,6 +174,8 @@ export const MemberHome: React.FC<{
           </button>
         </div>
       </section>
+
+      </>)}
 
       {/* MEUS FILHOS / KIDS */}
       <section className="space-y-3">

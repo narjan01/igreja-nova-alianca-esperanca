@@ -177,9 +177,10 @@ export class AuthService {
         return user.role === 'pastor';
       case 'financeiro':
         return user.role === 'pastor' || Boolean(user.isTesoureiro);
-      case 'trilhas':
       case 'kids':
         return true; // toda pessoa com perfil acessa (RLS filtra o alcance; equipe pela flag)
+      case 'trilhas':
+        return user.role !== 'visitor'; // visitante: só Kids + Minha Área
       default:
         return false;
     }
@@ -201,6 +202,8 @@ export class AuthService {
         return 'Membro';
       case 'kids':
         return 'Equipe Kids';
+      case 'visitor':
+        return 'Visitante';
       default:
         return role;
     }

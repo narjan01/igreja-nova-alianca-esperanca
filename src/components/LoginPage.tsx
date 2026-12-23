@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AuthService } from '../lib/authService';
+import { VisitorSignupForm, MemberSignupForm } from './SignupForms';
 import { AuthUser } from '../types';
 import { 
   Lock, 
@@ -22,6 +23,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mode, setMode] = useState<'login' | 'visitor' | 'member'>('login');
 
   const handleForgotPassword = async () => {
     setError(null);
@@ -70,7 +72,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
       </header>
 
       {/* Conteúdo Central */}
-      <main className="max-w-md w-full mx-auto px-4 py-8 space-y-6">
+      <main className={`${mode === 'member' ? 'max-w-2xl' : 'max-w-md'} w-full mx-auto px-4 py-8 space-y-6`}>
         
         {/* Card do Formulário de Login */}
         <div className="bg-zinc-900/90 border border-blue-900/40 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 backdrop-blur-md">
@@ -90,9 +92,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
             </h1>
             
             <p className="text-xs text-zinc-400">
-              Acesso exclusivo para Liderança, Pastores, Supervisores e Ministérios.
+              Área do Membro — liderança, membros e visitantes da Nova Aliança Esperança.
             </p>
           </div>
+
+          {mode === 'visitor' && <VisitorSignupForm onBack={() => setMode('login')} />}
+          {mode === 'member' && <MemberSignupForm onBack={() => setMode('login')} />}
 
           {/* Mensagem de Erro */}
           {error && (
@@ -103,6 +108,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
           )}
 
           {/* Formulário de Login */}
+          {mode === 'login' && (
           <form onSubmit={handleSubmit} className="space-y-4">
             
             {/* Campo E-mail */}
@@ -179,7 +185,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
               {notice && (
                 <p className="text-xs text-emerald-300 bg-emerald-950/50 border border-emerald-500/30 rounded-xl px-3 py-2.5 text-center">{notice}</p>
               )}
+              <div className="flex items-center gap-3 pt-2">
+                <div className="h-px bg-zinc-800 flex-1" />
+                <span className="text-[11px] text-zinc-500 font-bold">AINDA NÃO TEM ACESSO?</span>
+                <div className="h-px bg-zinc-800 flex-1" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" onClick={() => setMode('member')}
+                  className="rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black py-3 text-sm transition cursor-pointer">
+                  Desejo me tornar membro
+                </button>
+                <button type="button" onClick={() => setMode('visitor')}
+                  className="rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black py-3 text-sm transition cursor-pointer">
+                  Sou visitante
+                </button>
+              </div>
             </form>
+          )}
 
         </div>
 
@@ -187,7 +209,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
 
       {/* Footer */}
       <footer className="max-w-6xl w-full mx-auto p-4 text-center text-xs text-zinc-600">
-        <p>&copy; {new Date().getFullYear()} Igreja Nova Aliança Esperança — Acesso Restrito</p>
+        <p>&copy; {new Date().getFullYear()} Igreja Nova Aliança Esperança — Área do Membro</p>
       </footer>
 
     </div>
