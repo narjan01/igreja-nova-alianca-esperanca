@@ -112,3 +112,39 @@ export async function deleteLocalEntry(id: string): Promise<void> {
 }
 
 export const PAYMENT_METHODS = ['Dinheiro', 'Pix', 'Transferência', 'Boleto', 'Cartão de Crédito', 'Cartão de Débito', 'Depósito', 'Cheque', 'Maquininha', 'Débito Automático'];
+
+export interface FinLocalAccount {
+  id: string;
+  name: string;
+  initial_balance: number;
+  is_active: boolean;
+}
+
+export async function getLocalAccounts(): Promise<FinLocalAccount[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('fin_local_accounts').select('*').order('name');
+  if (error || !data) return [];
+  return (data as FinLocalAccount[]).map((a) => ({ ...a, initial_balance: Number(a.initial_balance) || 0 }));
+}
+
+export async function createLocalAccount(name: string, initialBalance: number): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase não configurado');
+  const { error } = await supabase.from('fin_local_accounts').insert({ name, initial_balance: initialBalance });
+  if (error) throw new Error(error.message.includes('duplicate') ? 'Já existe uma conta com esse nome.' : error.message);
+}
+
+export async function updateLocalAccount(id: string, patch: { name?: string; initial_balance?: number; is_active?: boolean }): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase) return;
+  const { error } = await supabase.from('fin_local_accounts').update(patch).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteLocalAccount(id: string): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase) return;
+  const { error } = await supabase.from('fin_local_accounts').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
