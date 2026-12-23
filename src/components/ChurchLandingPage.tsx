@@ -54,10 +54,10 @@ type TabType = 'inicio' | 'sobre' | 'missao' | 'pilares';
 // visitante nunca deve encontrar a seção de programação vazia.
 const WEEKLY_SCHEDULE = [
   {
-    weekday: 0, // domingo
+    weekday: 0, // domingo — o tipo do culto muda conforme a semana do mês
     dayLabel: 'Domingo',
     time: '18h',
-    title: 'Culto da Família',
+    title: 'Culto de Domingo',
     description: 'Celebração principal da semana, com louvor, Palavra e comunhão para toda a família.',
   },
   {
@@ -77,7 +77,7 @@ const WEEKLY_SCHEDULE = [
 ] as const;
 
 /** Próxima ocorrência (hoje, se ainda não passou do horário) de um dia da semana. */
-const nextOccurrenceLabel = (weekday: number, time: string): string => {
+const nextOccurrence = (weekday: number, time: string): { date: Date; label: string } => {
   const [hour, minute = 0] = time.replace('h', ':').split(':').map(Number);
   const now = new Date();
   const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute);
@@ -85,7 +85,25 @@ const nextOccurrenceLabel = (weekday: number, time: string): string => {
   if (addDays === 0 && next.getTime() <= now.getTime()) addDays = 7;
   next.setDate(next.getDate() + addDays);
   const formatted = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(next);
-  return addDays === 0 ? `hoje, ${formatted}` : formatted;
+  return { date: next, label: addDays === 0 ? `hoje, ${formatted}` : formatted };
+};
+
+/**
+ * Tipo do culto de domingo conforme a semana do mês (cronograma interno,
+ * não exibido como tabela): 1ª Missões, 2ª Ceia, 3ª Atos de Justiça,
+ * 4ª Família, 5ª Celebração (quando houver).
+ */
+const SUNDAY_SERVICES = [
+  { title: 'Culto de Missões', description: 'Domingo de missões: coração voltado para as nações, intercessão e envio.' },
+  { title: 'Culto de Ceia', description: 'Celebração da Santa Ceia do Senhor, com louvor, Palavra e comunhão à mesa.' },
+  { title: 'Culto de Atos de Justiça', description: 'Domingo de Atos de Justiça: fé viva, compaixão e serviço prático ao próximo.' },
+  { title: 'Culto da Família', description: 'Celebração principal da semana, com louvor, Palavra e comunhão para toda a família.' },
+  { title: 'Culto de Celebração', description: 'Domingo de celebração e gratidão a Deus por tudo o que Ele tem feito.' },
+] as const;
+
+const sundayServiceFor = (date: Date) => {
+  const weekOfMonth = Math.ceil(date.getDate() / 7); // 1..5
+  return SUNDAY_SERVICES[Math.min(weekOfMonth, 5) - 1];
 };
 
 
@@ -775,9 +793,14 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
             {/* Slide Grande de 1 Evento em Formato 16:9 */}
             {/* Cultos fixos da semana — sempre visíveis */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {WEEKLY_SCHEDULE.map((item) => (
+              {WEEKLY_SCHEDULE.map((item) => {
+                const next = nextOccurrence(item.weekday, item.time);
+                const sunday = item.weekday === 0 ? sundayServiceFor(next.date) : null;
+                const title = sunday ? sunday.title : item.title;
+                const description = sunday ? sunday.description : item.description;
+                return (
                 <div
-                  key={item.title}
+                  key={item.dayLabel}
                   className="bg-zinc-900/60 border border-zinc-800 hover:border-sky-500/50 transition rounded-3xl p-5 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -790,13 +813,14 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                       {item.time}
                     </span>
                   </div>
-                  <h3 className="text-base font-black text-white">{item.title}</h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed">{item.description}</p>
+                  <h3 className="text-base font-black text-white">{title}</h3>
+                  <p className="text-xs text-zinc-400 leading-relaxed">{description}</p>
                   <p className="text-[11px] font-semibold text-sky-400">
-                    Próximo: {nextOccurrenceLabel(item.weekday, item.time)} às {item.time}
+                    Próximo: {next.label} às {item.time}
                   </p>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Eventos especiais (inChurch), quando houver */}
