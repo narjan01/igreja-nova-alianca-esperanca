@@ -31,8 +31,8 @@ export const AgendaTab: React.FC<AgendaTabProps> = ({
   onOpenRelatorio,
 }) => {
   const [mesAtual, setMesAtual] = useState<number>(new Date().getMonth() + 1);
-  const [anoAtual] = useState<number>(2026);
-  const [diaSelecionado, setDiaSelecionado] = useState<number | null>(5); // default dia 5 para exibir o primeiro evento
+  const [anoAtual] = useState<number>(new Date().getFullYear());
+  const [diaSelecionado, setDiaSelecionado] = useState<number | null>(new Date().getDate()); // hoje
   
   // Eventos e Presença
   const [eventos, setEventos] = useState<EventoAgenda[]>(DataStore.getEventos(mesAtual));
@@ -238,7 +238,7 @@ export const AgendaTab: React.FC<AgendaTabProps> = ({
             className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
-            + Novo Evento / Ensaio
+            Novo Evento / Ensaio
           </button>
         )}
       </div>

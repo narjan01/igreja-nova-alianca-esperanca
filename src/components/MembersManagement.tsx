@@ -68,6 +68,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
   const leadersCount = members.filter((m) => m.is_leader || m.is_pastor).length;
   const birthdaysMonthCount = members.filter((m) => ChurchDataService.isBirthdayInCurrentMonth(m.birthday)).length;
   const baptizedCount = members.filter((m) => m.baptized).length;
+  const membersCount = members.filter((m) => m.church_profile === 'member').length;
 
   const handleExportCSV = () => {
     const headers = ['ID', 'Nome Completo', 'Perfil', 'Líder', 'Telefone', 'WhatsApp', 'Aniversário', 'Batizado', 'Bairro'];
@@ -136,7 +137,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
             <span className="text-xs font-semibold">Total Cadastrado</span>
             <Users className="w-4 h-4 text-purple-400" />
           </div>
-          <div className="text-2xl font-black text-white">{totalCount}</div>
+          <div className="text-2xl font-black text-white">{loading ? '—' : totalCount}</div>
           <p className="text-[10px] text-zinc-500">Membros & Visitantes</p>
         </div>
 
@@ -145,7 +146,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
             <span className="text-xs font-semibold">Líderes & Pastores</span>
             <ShieldCheck className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="text-2xl font-black text-amber-400">{leadersCount}</div>
+          <div className="text-2xl font-black text-amber-400">{loading ? '—' : leadersCount}</div>
           <p className="text-[10px] text-zinc-500">Equipe de liderança ativa</p>
         </div>
 
@@ -154,7 +155,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
             <span className="text-xs font-semibold">Aniversariantes</span>
             <Cake className="w-4 h-4 text-pink-400" />
           </div>
-          <div className="text-2xl font-black text-pink-400">{birthdaysMonthCount}</div>
+          <div className="text-2xl font-black text-pink-400">{loading ? '—' : birthdaysMonthCount}</div>
           <p className="text-[10px] text-zinc-500 capitalize">Neste mês ({currentMonthName})</p>
         </div>
 
@@ -163,7 +164,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
             <span className="text-xs font-semibold">Batizados</span>
             <Droplet className="w-4 h-4 text-blue-400" />
           </div>
-          <div className="text-2xl font-black text-blue-400">{baptizedCount}</div>
+          <div className="text-2xl font-black text-blue-400">{loading ? '—' : baptizedCount}</div>
           <p className="text-[10px] text-zinc-500">Com registro de batismo</p>
         </div>
       </div>
@@ -190,7 +191,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
                 : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
-            Todos ({totalCount})
+            Todos ({loading ? '—' : totalCount})
           </button>
           <button
             onClick={() => setActiveFilter('members')}
@@ -200,7 +201,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
                 : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
-            Membros
+            Membros ({membersCount})
           </button>
           <button
             onClick={() => setActiveFilter('leaders')}
@@ -210,7 +211,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
                 : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
-            Líderes ({leadersCount})
+            Líderes ({loading ? '—' : leadersCount})
           </button>
           <button
             onClick={() => setActiveFilter('birthdays')}
@@ -220,7 +221,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
                 : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
-            🎂 Aniversariantes ({birthdaysMonthCount})
+            🎂 Aniversariantes ({loading ? '—' : birthdaysMonthCount})
           </button>
         </div>
       </div>

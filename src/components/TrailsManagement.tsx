@@ -1,3 +1,4 @@
+import { SkeletonCards } from './Skeleton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AuthUser } from '../types';
 import {
@@ -117,7 +118,7 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
     (e) => percent(e.id) < 100 && Date.now() - lastActivity(e.id, e.enrolled_at) > 14 * 24 * 3600 * 1000
   );
 
-  if (!data) return <p className="text-zinc-400 text-sm py-10 text-center">Carregando trilhas…</p>;
+  if (!data) return <SkeletonCards label="Carregando suas trilhas…" />;
 
   return (
     <div className="space-y-6">

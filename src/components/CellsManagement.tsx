@@ -1,3 +1,4 @@
+import { SkeletonCards } from './Skeleton';
 import React, { useState, useEffect } from 'react';
 import { ChurchCell, AuthUser } from '../types';
 import { ChurchDataService } from '../lib/churchDataService';
@@ -102,7 +103,7 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
             <span className="text-xs font-semibold">Total de Células</span>
             <Home className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="text-2xl font-black text-white">{totalCells}</div>
+          <div className="text-2xl font-black text-white">{loading ? '—' : totalCells}</div>
           <p className="text-[10px] text-zinc-500">Pequenos grupos ativos</p>
         </div>
 
@@ -111,7 +112,7 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
             <span className="text-xs font-semibold">Líderes de Célula</span>
             <Users className="w-4 h-4 text-purple-400" />
           </div>
-          <div className="text-2xl font-black text-purple-400">{totalLeaders}</div>
+          <div className="text-2xl font-black text-purple-400">{loading ? '—' : totalLeaders}</div>
           <p className="text-[10px] text-zinc-500">Lideranças à frente</p>
         </div>
 
@@ -149,7 +150,7 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
                   : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
               }`}
             >
-              {cat === 'all' ? `Todas (${totalCells})` : cat}
+              {cat === 'all' ? `Todas (${loading ? '—' : totalCells})` : cat}
             </button>
           ))}
         </div>
@@ -157,10 +158,7 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
 
       {/* Grid de Células */}
       {loading ? (
-        <div className="py-20 text-center space-y-3">
-          <RefreshCw className="w-8 h-8 text-amber-400 animate-spin mx-auto" />
-          <p className="text-xs text-zinc-400">Carregando células cadastradas...</p>
-        </div>
+        <SkeletonCards label="Carregando as células…" />
       ) : filteredCells.length === 0 ? (
         <div className="py-16 text-center space-y-3 bg-zinc-900/40 rounded-3xl border border-zinc-800">
           <Home className="w-10 h-10 text-zinc-600 mx-auto" />

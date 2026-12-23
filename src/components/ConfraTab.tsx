@@ -164,7 +164,7 @@ export const ConfraTab: React.FC<ConfraTabProps> = ({
             className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm"
           >
             <Share2 className="w-3.5 h-3.5" />
-            Exportar WPP
+            Exportar WhatsApp
           </button>
         </div>
       </div>
