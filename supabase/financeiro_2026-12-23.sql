@@ -1,12 +1,14 @@
 -- Módulo Financeiro (importado da inChurch + gestão local) — 2026-12-23
--- Cargo tesoureiro
-alter table public.app_profiles drop constraint if exists app_profiles_role_check;
-alter table public.app_profiles add constraint app_profiles_role_check
-  check (role in ('admin','pastor','supervisor','leader','louvor','member','kids','tesoureiro'));
+-- Tesoureiro é um acesso à parte (como o Louvor): a pessoa mantém o cargo
+-- (supervisor, líder etc.) e ganha a flag is_tesoureiro.
+alter table public.app_profiles add column if not exists is_tesoureiro boolean not null default false;
 
 create or replace function public.is_finance_team()
 returns boolean language sql stable security definer set search_path = public as $$
-  select public.is_admin_or_pastor() or public.current_app_role() = 'tesoureiro';
+  select public.is_admin_or_pastor() or exists (
+    select 1 from public.app_profiles
+    where email = public.current_app_email() and is_tesoureiro
+  );
 $$;
 
 create table if not exists public.fin_accounts (

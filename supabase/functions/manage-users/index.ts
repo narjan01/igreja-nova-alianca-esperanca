@@ -7,7 +7,7 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
-const ROLES = ['admin', 'pastor', 'supervisor', 'leader', 'louvor', 'kids', 'member', 'tesoureiro'];
+const ROLES = ['admin', 'pastor', 'supervisor', 'leader', 'louvor', 'kids', 'member'];
 const SITE_URL = 'https://novaliancaesperancajp.com.br';
 
 const slug = (name: string) =>
@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
           username: p?.username ?? '',
           role: p?.role ?? null,
           is_louvor_member: Boolean(p?.is_louvor_member),
+          is_tesoureiro: Boolean(p?.is_tesoureiro),
           confirmed: Boolean(u.email_confirmed_at),
           invited_at: u.invited_at ?? null,
           last_sign_in_at: u.last_sign_in_at ?? null,
@@ -77,6 +78,7 @@ Deno.serve(async (req) => {
           username: slug(name || email.split('@')[0]),
           role,
           is_louvor_member: Boolean(body.is_louvor_member),
+          is_tesoureiro: Boolean(body.is_tesoureiro),
         }, { onConflict: 'id' });
       }
       return Response.json({ ok: true }, { headers: cors });
@@ -103,6 +105,7 @@ Deno.serve(async (req) => {
       }
       if (body.name !== undefined && String(body.name).trim()) patch.name = String(body.name).trim();
       if (body.is_louvor_member !== undefined) patch.is_louvor_member = Boolean(body.is_louvor_member);
+      if (body.is_tesoureiro !== undefined) patch.is_tesoureiro = Boolean(body.is_tesoureiro);
       const { error } = await admin.from('app_profiles').update(patch).eq('id', id);
       if (error) return Response.json({ error: error.message }, { status: 400, headers: cors });
       return Response.json({ ok: true }, { headers: cors });

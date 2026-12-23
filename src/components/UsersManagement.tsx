@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ShieldCheck, Search, UserPlus, Trash2, Mail, Music, RefreshCw, CheckCircle2, Clock,
+  ShieldCheck, Search, UserPlus, Trash2, Mail, Music, RefreshCw, CheckCircle2, Clock, Wallet,
 } from 'lucide-react';
 import { AuthUser } from '../types';
 import {
@@ -29,6 +29,7 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<ManagedRole>('leader');
   const [inviteLouvor, setInviteLouvor] = useState(false);
+  const [inviteTesoureiro, setInviteTesoureiro] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [memberOptions, setMemberOptions] = useState<MemberOption[]>([]);
 
@@ -84,10 +85,10 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
     try {
       await inviteManagedUser({
         name: inviteName.trim(), email: inviteEmail.trim(),
-        role: inviteRole, is_louvor_member: inviteLouvor,
+        role: inviteRole, is_louvor_member: inviteLouvor, is_tesoureiro: inviteTesoureiro,
       });
       setNotice(`Convite enviado para ${inviteEmail.trim()} como ${roleLabel(inviteRole)}.`);
-      setInviteName(''); setInviteEmail(''); setInviteLouvor(false);
+      setInviteName(''); setInviteEmail(''); setInviteLouvor(false); setInviteTesoureiro(false);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao convidar');
@@ -186,6 +187,16 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
             />
             <span className="text-sm text-zinc-200 flex items-center gap-1.5">
               <Music className="w-4 h-4 text-pink-400" /> Também é do Ministério de Louvor
+            </span>
+          </label>
+          <label className="flex items-end gap-2 pb-2.5 cursor-pointer">
+            <input
+              type="checkbox" checked={inviteTesoureiro}
+              onChange={(e) => setInviteTesoureiro(e.target.checked)}
+              className="w-4 h-4 accent-emerald-500"
+            />
+            <span className="text-sm text-zinc-200 flex items-center gap-1.5">
+              <Wallet className="w-4 h-4 text-emerald-400" /> Também é Tesoureiro (Financeiro)
             </span>
           </label>
         </div>
@@ -305,6 +316,24 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
                     />
                     <span className="text-xs text-zinc-300 flex items-center gap-1">
                       <Music className="w-3.5 h-3.5 text-pink-400" /> Louvor
+                    </span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={user.is_tesoureiro}
+                      disabled={busyId === user.id}
+                      onChange={(e) => act(
+                        user.id,
+                        () => updateManagedUser(user.id, { is_tesoureiro: e.target.checked }),
+                        e.target.checked
+                          ? `${user.name || user.email} agora também é Tesoureiro (acesso ao Financeiro).`
+                          : `${user.name || user.email} não é mais Tesoureiro.`,
+                      )}
+                      className="w-4 h-4 accent-emerald-500"
+                    />
+                    <span className="text-xs text-zinc-300 flex items-center gap-1">
+                      <Wallet className="w-3.5 h-3.5 text-emerald-400" /> Tesoureiro
                     </span>
                   </label>
                 </div>
