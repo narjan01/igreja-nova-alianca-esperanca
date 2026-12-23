@@ -13,6 +13,7 @@ import { GitHubTab } from './GitHubTab';
 import { TrailsManagement } from './TrailsManagement';
 import { KidsManagement } from './KidsManagement';
 import { SchedulesManagement } from './SchedulesManagement';
+import { UsersManagement } from './UsersManagement';
 import { 
   Users, 
   Home, 
@@ -42,7 +43,7 @@ interface AdminPanelProps {
   onLogout: () => void;
 }
 
-type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'integracoes';
+type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'usuarios' | 'integracoes';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   currentUser, 
@@ -58,6 +59,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const canAccessKids = AuthService.hasAccess(currentUser, 'kids');
   const canAccessEscalas = AuthService.hasAccess(currentUser, 'escalas');
   const canAccessIntegracoes = currentUser.role === 'admin';
+  const canAccessUsuarios = currentUser.role === 'admin';
 
   // Determinar o módulo inicial baseado nas permissões do usuário
   const getInitialModule = (): MainModule => {
@@ -262,6 +264,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </button>
             )}
 
+            {/* MÓDULO 8: USUÁRIOS E ACESSOS (somente admin) */}
+            {canAccessUsuarios && (
+              <button
+                onClick={() => setActiveModule('usuarios')}
+                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  activeModule === 'usuarios'
+                    ? 'bg-purple-600 text-white shadow-md shadow-purple-950/60'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Usuários</span>
+              </button>
+            )}
+
             {/* INTEGRAÇÕES TÉCNICAS (Exclusivo Administrador Geral) */}
             {canAccessIntegracoes && (
               <button
@@ -419,6 +436,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {activeModule === 'escalas' && canAccessEscalas && (
           <ErrorBoundary key={'escalas'} moduleName="Escalas">
           <SchedulesManagement currentUser={currentUser} />
+          </ErrorBoundary>
+        )}
+
+        {/* MÓDULO 8: USUÁRIOS E ACESSOS */}
+        {activeModule === 'usuarios' && canAccessUsuarios && (
+          <ErrorBoundary key={'usuarios'} moduleName="Usuários">
+          <UsersManagement currentUser={currentUser} />
           </ErrorBoundary>
         )}
 
