@@ -21,6 +21,7 @@ export interface ManagedUser {
   role: ManagedRole | null;
   is_louvor_member: boolean;
   is_tesoureiro: boolean;
+  is_kids_team_member: boolean;
   confirmed: boolean;
   invited_at: string | null;
   last_sign_in_at: string | null;
@@ -47,18 +48,18 @@ export const listManagedUsers = async (): Promise<ManagedUser[]> =>
   (await callManageUsers<{ users: ManagedUser[] }>({ action: 'list' })).users;
 
 export const inviteManagedUser = (input: {
-  name: string; email: string; role: ManagedRole; is_louvor_member: boolean; is_tesoureiro: boolean;
+  name: string; email: string; role: ManagedRole; is_louvor_member: boolean; is_tesoureiro: boolean; is_kids_team_member: boolean;
 }) => callManageUsers({ action: 'invite', ...input });
 
 export const resendInvite = (user: ManagedUser) =>
   callManageUsers({
     action: 'resend', email: user.email, name: user.name,
-    role: user.role ?? 'member', is_louvor_member: user.is_louvor_member, is_tesoureiro: user.is_tesoureiro,
+    role: user.role ?? 'member', is_louvor_member: user.is_louvor_member, is_tesoureiro: user.is_tesoureiro, is_kids_team_member: user.is_kids_team_member,
   });
 
 export const updateManagedUser = (
   id: string,
-  patch: { role?: ManagedRole; name?: string; is_louvor_member?: boolean; is_tesoureiro?: boolean },
+  patch: { role?: ManagedRole; name?: string; is_louvor_member?: boolean; is_tesoureiro?: boolean; is_kids_team_member?: boolean },
 ) => callManageUsers({ action: 'update', id, ...patch });
 
 export const deleteManagedUser = (id: string) =>
