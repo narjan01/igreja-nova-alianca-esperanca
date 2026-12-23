@@ -366,14 +366,12 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            {isTeam && (
-              <button className={`${btnPrimary} shrink-0`} onClick={() => setChildForm({ ...emptyChild })}>
-                <Plus className="w-4 h-4 inline -mt-0.5" /> Nova criança
-              </button>
-            )}
+            <button className={`${btnPrimary} shrink-0`} onClick={() => setChildForm({ ...emptyChild })}>
+              <Plus className="w-4 h-4 inline -mt-0.5" /> {isTeam ? 'Nova criança' : 'Cadastrar minha criança'}
+            </button>
           </div>
 
-          {childForm && isTeam && (
+          {childForm && (
             <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
               <div className="grid sm:grid-cols-2 gap-3">
                 <input
@@ -428,7 +426,26 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                   className={btnPrimary}
                   disabled={busy || !(childForm.full_name || '').trim()}
                   onClick={async () => {
-                    const ok = await run(() => KidsService.saveChild(childForm));
+                    const ok = await run(async () => {
+                      if (isTeam || childForm.id) return KidsService.saveChild(childForm);
+                      try {
+                        const { registerMyChild } = await import('../lib/memberService');
+                        await registerMyChild({
+                          childName: (childForm.full_name || '').trim(),
+                          birthDate: childForm.birth_date || null,
+                          allergies: childForm.allergies || null,
+                          restrictions: childForm.restrictions || null,
+                          notes: childForm.notes || null,
+                          guardianName: currentUser.name || currentUser.email,
+                          guardianEmail: currentUser.email,
+                          guardianPhone: null,
+                          relationship: 'Mãe/Pai',
+                        });
+                        return null;
+                      } catch (err) {
+                        return err instanceof Error ? err.message : 'Erro ao cadastrar a criança.';
+                      }
+                    });
                     if (ok) setChildForm(null);
                   }}
                 >
