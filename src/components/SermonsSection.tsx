@@ -99,7 +99,18 @@ export default function SermonsSection() {
   }, [sermons.length, paused, playing, visible, interacted, reducedMotion]);
 
   useEffect(() => {
-    getRecentSermons(4).then(setSermons);
+    getRecentSermons(4).then((list) => {
+      setSermons(list);
+      // Link compartilhado (?pregacao=VIDEO_ID) abre direto na palavra
+      const videoId = new URLSearchParams(window.location.search).get('pregacao');
+      const target = videoId ? list.find((item) => item.video_id === videoId) : null;
+      if (target) {
+        setPlaying(target);
+        setMode('full');
+        setTimeout(() =>
+          document.getElementById('pregacoes')?.scrollIntoView({ behavior: 'smooth' }), 150);
+      }
+    });
   }, []);
 
   const summary = useMemo(
@@ -127,10 +138,25 @@ export default function SermonsSection() {
   };
 
   const share = async (sermon: Sermon) => {
-    const url = `https://youtu.be/${sermon.video_id}`;
+    const url = `${window.location.origin}/?pregacao=${sermon.video_id}#pregacoes`;
+    const blocks = parseSummary(sermon.description);
+    const meta = blocks.filter((b) => b.kind === 'meta');
+    const tema = meta.find((b) => b.label === 'Tema')?.text;
+    const textoBase = meta.find((b) => b.label === 'Texto base')?.text;
+    const ministrante = meta.find((b) => b.label === 'Ministrante')?.text;
+    const lines = [
+      `📖 ${sermon.title}`,
+      tema ? `Tema: ${tema}` : null,
+      textoBase ? `Texto base: ${textoBase}` : null,
+      ministrante ? `Ministrante: ${ministrante}` : null,
+      '',
+      'Assista à pregação e leia o resumo completo no site da Igreja Nova Aliança Esperança:',
+      url,
+    ].filter((line) => line !== null);
+    const text = lines.join('\n');
     try {
-      if (navigator.share) await navigator.share({ title: sermon.title, url });
-      else await navigator.clipboard.writeText(url);
+      if (navigator.share) await navigator.share({ title: sermon.title, text, url });
+      else await navigator.clipboard.writeText(text);
     } catch {
       /* compartilhamento cancelado */
     }
