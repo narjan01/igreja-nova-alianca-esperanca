@@ -21,6 +21,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const handleForgotPassword = async () => {
+    setError(null);
+    setNotice(null);
+    const result = await AuthService.requestPasswordReset(identifier);
+    if (result.success) setNotice(result.message);
+    else setError(result.message);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,7 +169,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
             >
               {loading ? 'Validando acesso...' : 'Entrar no Painel'}
             </button>
-          </form>
+                        <button
+                type="button"
+                onClick={handleForgotPassword}
+                className="w-full text-center text-xs font-semibold text-sky-400 hover:text-sky-300 transition cursor-pointer pt-1"
+              >
+                Esqueci minha senha
+              </button>
+              {notice && (
+                <p className="text-xs text-emerald-300 bg-emerald-950/50 border border-emerald-500/30 rounded-xl px-3 py-2.5 text-center">{notice}</p>
+              )}
+            </form>
 
         </div>
 
