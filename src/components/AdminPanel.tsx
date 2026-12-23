@@ -14,6 +14,7 @@ import { TrailsManagement } from './TrailsManagement';
 import { KidsManagement } from './KidsManagement';
 import { SchedulesManagement } from './SchedulesManagement';
 import { UsersManagement } from './UsersManagement';
+import { FinanceManagement } from './FinanceManagement';
 import { 
   Users, 
   Home, 
@@ -34,7 +35,8 @@ import {
   ChevronDown,
   Route,
   Baby,
-  ClipboardList
+  ClipboardList,
+  Wallet
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -43,7 +45,7 @@ interface AdminPanelProps {
   onLogout: () => void;
 }
 
-type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'usuarios' | 'integracoes';
+type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'financeiro' | 'usuarios' | 'integracoes';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   currentUser, 
@@ -58,6 +60,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const canAccessTrilhas = AuthService.hasAccess(currentUser, 'trilhas');
   const canAccessKids = AuthService.hasAccess(currentUser, 'kids');
   const canAccessEscalas = AuthService.hasAccess(currentUser, 'escalas');
+  const canAccessFinanceiro = AuthService.hasAccess(currentUser, 'financeiro');
   const canAccessIntegracoes = currentUser.role === 'admin';
   const canAccessUsuarios = currentUser.role === 'admin';
 
@@ -92,7 +95,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     leader: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
     louvor: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
     member: 'bg-teal-500/20 text-teal-300 border-teal-500/40',
-    kids: 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+    kids: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+    tesoureiro: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
   };
 
   return (
@@ -261,6 +265,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               >
                 <ClipboardList className="w-4 h-4" />
                 <span>Escalas</span>
+              </button>
+            )}
+
+            {/* MÓDULO FINANCEIRO (admin, pastor e tesoureiro) */}
+            {canAccessFinanceiro && (
+              <button
+                onClick={() => setActiveModule('financeiro')}
+                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  activeModule === 'financeiro'
+                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/60'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                }`}
+              >
+                <Wallet className="w-4 h-4" />
+                <span>Financeiro</span>
               </button>
             )}
 
@@ -436,6 +455,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {activeModule === 'escalas' && canAccessEscalas && (
           <ErrorBoundary key={'escalas'} moduleName="Escalas">
           <SchedulesManagement currentUser={currentUser} />
+          </ErrorBoundary>
+        )}
+
+        {/* MÓDULO FINANCEIRO */}
+        {activeModule === 'financeiro' && canAccessFinanceiro && (
+          <ErrorBoundary key={'financeiro'} moduleName="Financeiro">
+          <FinanceManagement currentUser={currentUser} />
           </ErrorBoundary>
         )}
 
