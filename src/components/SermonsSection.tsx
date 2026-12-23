@@ -169,6 +169,7 @@ export default function SermonsSection() {
                   key={current.video_id}
                   src={`https://i.ytimg.com/vi/${current.video_id}/maxresdefault.jpg`}
                   onError={(e) => { const img = e.currentTarget; if (!img.src.includes('hqdefault')) img.src = `https://i.ytimg.com/vi/${current.video_id}/hqdefault.jpg`; }}
+                  onLoad={(e) => { const img = e.currentTarget; if (img.naturalWidth <= 120 && !img.src.includes('hqdefault')) img.src = `https://i.ytimg.com/vi/${current.video_id}/hqdefault.jpg`; }}
                   alt={current.title}
                   className="w-full h-full object-cover animate-in fade-in duration-700"
                 />
