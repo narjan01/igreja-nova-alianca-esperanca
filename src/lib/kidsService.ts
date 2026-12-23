@@ -105,7 +105,7 @@ export class KidsService {
       supabase.from('kids_classes').select('*').order('age_min'),
       supabase.from('kids_children').select('*').order('full_name'),
       supabase.from('kids_guardians').select('*').order('name'),
-      supabase.from('kids_checkins').select('*').gte('checked_in_at', since).order('checked_in_at', { ascending: false }),
+      supabase.from('kids_checkins').select('*').order('checked_in_at', { ascending: false }).limit(2000),
       supabase.from('kids_schedule').select('*').gte('service_date', sinceDate).order('service_date'),
     ]);
 

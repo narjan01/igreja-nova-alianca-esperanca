@@ -56,11 +56,13 @@ const emptyChild: Partial<KidsChild> = {
 export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUser }) => {
   const [data, setData] = useState<KidsData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'checkin' | 'criancas' | 'turmas' | 'escala'>(
+  const [tab, setTab] = useState<'checkin' | 'criancas' | 'historico' | 'turmas' | 'escala'>(
     currentUser.role === 'admin' || currentUser.role === 'pastor' || currentUser.role === 'kids' || currentUser.isKidsTeam ? 'checkin' : 'criancas',
   );
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
+  const [historyMonth, setHistoryMonth] = useState('');
+  const [historyChild, setHistoryChild] = useState('');
   const [childForm, setChildForm] = useState<Partial<KidsChild> | null>(null);
   const [guardianForm, setGuardianForm] = useState<Partial<KidsGuardian> | null>(null);
   const [classForm, setClassForm] = useState<{
@@ -161,7 +163,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
           </p>
         </div>
         <div className="flex gap-1.5 flex-wrap">
-          {(isTeam ? (['checkin', 'criancas', 'turmas', 'escala'] as const) : (['criancas'] as const)).map((t) => (
+          {(isTeam ? (['checkin', 'criancas', 'historico', 'turmas', 'escala'] as const) : (['criancas', 'historico'] as const)).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -169,7 +171,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                 tab === t ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              {t === 'checkin' ? 'Check-in de hoje' : t === 'criancas' ? (isTeam ? 'Crianças' : 'Meus filhos') : t === 'turmas' ? 'Turmas' : 'Escala'}
+              {t === 'checkin' ? 'Check-in de hoje' : t === 'criancas' ? (isTeam ? 'Crianças' : 'Meus filhos') : t === 'historico' ? 'Histórico' : t === 'turmas' ? 'Turmas' : 'Escala'}
             </button>
           ))}
         </div>
@@ -352,6 +354,79 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
           </div>
         </div>
       )}
+
+      {/* HISTÓRICO */}
+      {tab === 'historico' && (() => {
+        const months = [...new Set(data.checkins.map((c) => c.checked_in_at.slice(0, 7)))].sort().reverse();
+        const filtered = data.checkins.filter((c) =>
+          (!historyMonth || c.checked_in_at.startsWith(historyMonth)) &&
+          (!historyChild || c.child_id === historyChild),
+        );
+        const emojis = ['😢', '😕', '😐', '🙂', '😄', '🤩'];
+        const monthLabel = (ym: string) =>
+          new Date(`${ym}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-xs font-bold text-zinc-400 space-y-1">Mês
+                <select className={inputCls} value={historyMonth} onChange={(e) => setHistoryMonth(e.target.value)}>
+                  <option value="">Todos os meses</option>
+                  {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+                </select>
+              </label>
+              <label className="text-xs font-bold text-zinc-400 space-y-1">Criança
+                <select className={inputCls} value={historyChild} onChange={(e) => setHistoryChild(e.target.value)}>
+                  <option value="">{isTeam ? 'Todas as crianças' : 'Todas as minhas crianças'}</option>
+                  {data.children.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
+                </select>
+              </label>
+            </div>
+            <p className="text-xs text-zinc-500">
+              {filtered.length} participação(ões){historyMonth ? ` em ${monthLabel(historyMonth)}` : ''}.
+            </p>
+            <div className="space-y-2">
+              {filtered.map((c) => {
+                const child = childById.get(c.child_id);
+                const cls = c.class_id ? classById.get(c.class_id) : undefined;
+                const inDate = new Date(c.checked_in_at);
+                return (
+                  <div key={c.id} className="bg-zinc-900/60 border border-zinc-800 rounded-xl px-3.5 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <div className="min-w-36">
+                      <p className="text-sm font-bold text-zinc-100">
+                        {inDate.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}
+                      </p>
+                      <p className="text-[11px] text-zinc-500">
+                        entrou {inDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                        {c.checked_out_at
+                          ? ` · saiu ${new Date(c.checked_out_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                          : ' · ainda na salinha'}
+                      </p>
+                    </div>
+                    <div className="flex-1 min-w-40">
+                      <p className="text-sm font-semibold text-zinc-100">
+                        {child?.full_name || 'Criança'}
+                        {cls && <span className="text-amber-300 font-normal"> · {cls.name}</span>}
+                      </p>
+                      <p className="text-[11px] text-zinc-500">
+                        {c.picked_up_by ? `retirado(a) por ${c.picked_up_by}` : ''}
+                        {c.checkout_notes ? ` · “${c.checkout_notes}”` : ''}
+                      </p>
+                    </div>
+                    {c.behavior_score != null && (
+                      <span className="text-lg" title={`Comportamento ${c.behavior_score} de 5`}>
+                        {emojis[c.behavior_score]} <span className="text-xs font-bold text-zinc-400">{c.behavior_score}/5</span>
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+              {filtered.length === 0 && (
+                <p className="text-sm text-zinc-500">Nenhuma participação encontrada com esses filtros.</p>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* CRIANÇAS */}
       {tab === 'criancas' && (
