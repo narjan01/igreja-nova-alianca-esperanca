@@ -7,7 +7,7 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
-const ROLES = ['admin', 'pastor', 'supervisor', 'leader', 'louvor', 'kids', 'member'];
+const ROLES = ['admin', 'pastor', 'supervisor', 'leader', 'louvor', 'kids', 'member', 'visitor'];
 const SITE_URL = 'https://novaliancaesperancajp.com.br';
 
 const slug = (name: string) =>
