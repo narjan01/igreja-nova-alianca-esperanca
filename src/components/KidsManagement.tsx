@@ -56,7 +56,9 @@ const emptyChild: Partial<KidsChild> = {
 export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUser }) => {
   const [data, setData] = useState<KidsData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'checkin' | 'criancas' | 'turmas' | 'escala'>('checkin');
+  const [tab, setTab] = useState<'checkin' | 'criancas' | 'turmas' | 'escala'>(
+    currentUser.role === 'admin' || currentUser.role === 'pastor' || currentUser.role === 'kids' ? 'checkin' : 'criancas',
+  );
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
   const [childForm, setChildForm] = useState<Partial<KidsChild> | null>(null);
@@ -159,7 +161,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
           </p>
         </div>
         <div className="flex gap-1.5 flex-wrap">
-          {(['checkin', 'criancas', 'turmas', 'escala'] as const).map((t) => (
+          {(isTeam ? (['checkin', 'criancas', 'turmas', 'escala'] as const) : (['criancas', 'turmas'] as const)).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
