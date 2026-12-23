@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ChurchEvent, ChurchWord, ChurchNews } from '../types';
 import { ChurchDataService } from '../lib/churchDataService';
+import SermonsSection from './SermonsSection';
 import { 
   Church, 
   Calendar, 
@@ -604,6 +605,8 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
               />
             </div>
           </section>
+
+          <SermonsSection />
 
           {/* ========================================================================= */}
           {/* SLIDE 1: PALAVRAS, MINISTRAÇÕES & REFLEXÕES PASTORAIS                    */}
