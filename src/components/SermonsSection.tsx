@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Play, X, ChevronDown, Maximize2, Youtube, BookOpen, Sparkles, CalendarDays, Share2 } from 'lucide-react';
+import { Play, X, ChevronDown, ChevronLeft, ChevronRight, Maximize2, Youtube, BookOpen, Sparkles, CalendarDays, Share2 } from 'lucide-react';
 import { getRecentSermons, Sermon } from '../lib/sermonsService';
 
 /* ------------------------------------------------------------------ */
@@ -60,6 +60,17 @@ export default function SermonsSection() {
   const [sermons, setSermons] = useState<Sermon[]>([]);
   const [playing, setPlaying] = useState<Sermon | null>(null);
   const [mode, setMode] = useState<'full' | 'mini'>('full');
+  const [slide, setSlide] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  // Cards passando automaticamente, como nos outros tópicos do site
+  useEffect(() => {
+    if (sermons.length <= 1 || paused || playing) return;
+    const interval = setInterval(() => {
+      setSlide((prev) => (prev + 1) % sermons.length);
+    }, 6000);
+    return () => clearInterval(interval);
+  }, [sermons.length, paused, playing]);
 
   useEffect(() => {
     getRecentSermons(4).then(setSermons);
@@ -71,6 +82,8 @@ export default function SermonsSection() {
   );
   const meta = summary.filter((b) => b.kind === 'meta');
   const body = summary.filter((b) => b.kind !== 'meta');
+
+  const current = sermons[slide] || sermons[0] || null;
 
   if (sermons.length === 0 && !playing) return null;
 
@@ -104,48 +117,86 @@ export default function SermonsSection() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {sermons.map((sermon) => (
-          <article
-            key={sermon.video_id}
-            className="group rounded-2xl overflow-hidden bg-zinc-900/80 border border-zinc-800 hover:border-red-500/40 transition shadow-lg"
-          >
+      {current && (
+        <div
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onTouchStart={() => setPaused(true)}
+          onTouchEnd={() => setPaused(false)}
+        >
+          <article className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-zinc-800 hover:border-red-500/40 transition shadow-2xl bg-zinc-900">
             <button
-              onClick={() => open(sermon)}
+              onClick={() => open(current)}
               className="block w-full text-left cursor-pointer"
-              aria-label={`Assistir: ${sermon.title}`}
+              aria-label={`Assistir: ${current.title}`}
             >
-              <div className="relative aspect-video overflow-hidden">
+              <div className="relative aspect-video sm:aspect-[21/9] overflow-hidden">
                 <img
-                  src={sermon.thumbnail_url || `https://i.ytimg.com/vi/${sermon.video_id}/hqdefault.jpg`}
-                  alt={sermon.title}
-                  loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition duration-500"
+                  key={current.video_id}
+                  src={current.thumbnail_url || `https://i.ytimg.com/vi/${current.video_id}/hqdefault.jpg`}
+                  alt={current.title}
+                  className="w-full h-full object-cover animate-in fade-in duration-700"
                 />
-                <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
                 <span className="absolute inset-0 flex items-center justify-center">
-                  <span className="w-12 h-12 rounded-full bg-red-600/95 text-white flex items-center justify-center shadow-xl group-hover:scale-110 transition">
-                    <Play className="w-5 h-5 fill-current ml-0.5" />
+                  <span className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-red-600/95 text-white flex items-center justify-center shadow-2xl hover:scale-110 transition">
+                    <Play className="w-6 h-6 fill-current ml-0.5" />
                   </span>
                 </span>
-                <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 text-[11px] font-semibold text-white/90 bg-black/55 rounded-full px-2 py-0.5">
-                  <CalendarDays className="w-3 h-3" />
-                  {formatDate(sermon.published_at)}
+                <span className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 space-y-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white/90 bg-red-600/90 rounded-full px-2.5 py-0.5">
+                    <CalendarDays className="w-3 h-3" />
+                    {formatDate(current.published_at)} · {slide + 1} de {sermons.length}
+                  </span>
+                  <span className="block text-lg sm:text-2xl font-black text-white leading-tight line-clamp-2">
+                    {current.title}
+                  </span>
+                  <span className="block text-xs sm:text-sm text-zinc-300 line-clamp-2 max-w-2xl">
+                    {parseSummary(current.description).find((b) => b.label === 'Tema')?.text ||
+                      cleanLine(current.description.split('\n')[0] || '')}
+                  </span>
                 </span>
               </div>
-              <div className="p-3.5 space-y-1">
-                <h3 className="text-sm font-bold text-white leading-snug line-clamp-2">
-                  {sermon.title}
-                </h3>
-                <p className="text-xs text-zinc-400 line-clamp-2">
-                  {parseSummary(sermon.description).find((b) => b.label === 'Tema')?.text ||
-                    cleanLine(sermon.description.split('\n')[0] || '')}
-                </p>
-              </div>
             </button>
+
+            {sermons.length > 1 && (
+              <>
+                <button
+                  onClick={() => setSlide((prev) => (prev - 1 + sermons.length) % sermons.length)}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/20 transition cursor-pointer"
+                  title="Pregação anterior"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  onClick={() => setSlide((prev) => (prev + 1) % sermons.length)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/20 transition cursor-pointer"
+                  title="Próxima pregação"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
           </article>
-        ))}
-      </div>
+
+          {sermons.length > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-3">
+              {sermons.map((sermon, idx) => (
+                <button
+                  key={sermon.video_id}
+                  onClick={() => setSlide(idx)}
+                  className={
+                    idx === slide
+                      ? 'h-2.5 w-8 rounded-full bg-red-500 transition-all cursor-pointer'
+                      : 'h-2.5 w-2.5 rounded-full bg-zinc-700 hover:bg-zinc-500 transition-all cursor-pointer'
+                  }
+                  title={`Ver pregação ${idx + 1}: ${sermon.title}`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ---------------- Player: tela cheia da pregação / miniplayer ---------------- */}
       {playing && (
