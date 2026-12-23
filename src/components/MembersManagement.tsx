@@ -201,7 +201,7 @@ export const MembersManagement: React.FC<MembersManagementProps> = ({ onBack }) 
                 : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
           >
-            Membros ({membersCount})
+            Membros ({loading ? '—' : membersCount})
           </button>
           <button
             onClick={() => setActiveFilter('leaders')}
