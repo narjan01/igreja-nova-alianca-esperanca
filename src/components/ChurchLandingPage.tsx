@@ -477,10 +477,10 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
               <button
                 onClick={onGoToAdmin}
                 className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-600 hover:to-sky-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-blue-950/60 cursor-pointer"
-                title="Acessar Área Restrita da Liderança"
+                title="Acessar Área do Membro"
               >
                 <ShieldCheck className="w-4 h-4 text-sky-200" />
-                <span>Área Restrita</span>
+                <span>Área do Membro</span>
               </button>
             )}
           </div>
@@ -491,7 +491,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
               <button
                 onClick={onGoToAdmin}
                 className="p-2 rounded-xl bg-blue-950 border border-blue-500/40 text-sky-200 cursor-pointer"
-                title="Área Restrita"
+                title="Área do Membro"
               >
                 <ShieldCheck className="w-4 h-4" />
               </button>
@@ -1573,7 +1573,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
             {onGoToAdmin && (
               <button onClick={() => { setMoreOpen(false); onGoToAdmin(); }}
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-blue-950 border border-blue-500/40 text-sky-200 text-sm font-bold text-left">
-                <ShieldCheck className="w-4 h-4" /> Área Restrita da Liderança
+                <ShieldCheck className="w-4 h-4" /> Área do Membro
               </button>
             )}
           </div>
