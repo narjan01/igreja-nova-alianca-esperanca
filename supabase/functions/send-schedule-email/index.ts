@@ -3,7 +3,6 @@
 // Envia via SMTP da Umbler (segredos SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS
 // nas Edge Functions do Supabase, caixa contato@novaliancaesperancajp.com.br).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -28,6 +27,76 @@ function instructionsHtml(instructions: string): string {
     .filter(Boolean)
     .map((line) => `<p style="margin:0 0 10px;line-height:1.6">${escapeHtml(line)}</p>`)
     .join('');
+}
+
+/**
+ * Envio SMTP com STARTTLS (porta 587) implementado direto no Deno:
+ * a Umbler recusa 465 e exige STARTTLS no 587, que o denomailer não faz.
+ */
+async function sendMailStartTls(opts: {
+  host: string; port: number; user: string; pass: string;
+  from: string; to: string; subject: string; html: string;
+}) {
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  let conn: Deno.Conn = await Deno.connect({ hostname: opts.host, port: opts.port });
+  let buffer = '';
+
+  const readReply = async (): Promise<string> => {
+    const chunk = new Uint8Array(4096);
+    while (true) {
+      const lines = buffer.split('\r\n').filter(Boolean);
+      const last = lines[lines.length - 1];
+      if (last && /^\d{3} /.test(last)) {
+        const reply = buffer;
+        buffer = '';
+        return reply;
+      }
+      const n = await conn.read(chunk);
+      if (n === null) throw new Error('Conexão SMTP encerrada pelo servidor');
+      buffer += decoder.decode(chunk.subarray(0, n));
+    }
+  };
+  const cmd = async (line: string, expect: string) => {
+    await conn.write(encoder.encode(line + '\r\n'));
+    const reply = await readReply();
+    if (!reply.startsWith(expect)) {
+      throw new Error(`SMTP respondeu: ${reply.trim().split('\r\n').pop()}`);
+    }
+    return reply;
+  };
+
+  try {
+    await readReply(); // saudação 220
+    await cmd('EHLO novaliancaesperancajp.com.br', '250');
+    await cmd('STARTTLS', '220');
+    conn = await Deno.startTls(conn as Deno.TcpConn, { hostname: opts.host });
+    buffer = '';
+    await cmd('EHLO novaliancaesperancajp.com.br', '250');
+    await cmd('AUTH LOGIN', '334');
+    await cmd(btoa(opts.user), '334');
+    await cmd(btoa(opts.pass), '235');
+    await cmd(`MAIL FROM:<${opts.user}>`, '250');
+    await cmd(`RCPT TO:<${opts.to}>`, '250');
+    await cmd('DATA', '354');
+    const subject64 = btoa(String.fromCharCode(...encoder.encode(opts.subject)));
+    const html64 = btoa(String.fromCharCode(...encoder.encode(opts.html)));
+    const message = [
+      `From: ${opts.from}`,
+      `To: ${opts.to}`,
+      `Subject: =?UTF-8?B?${subject64}?=`,
+      'MIME-Version: 1.0',
+      'Content-Type: text/html; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      html64.replace(/(.{76})/g, '$1\r\n'),
+      '.',
+    ].join('\r\n');
+    await cmd(message, '250');
+    await cmd('QUIT', '221').catch(() => {});
+  } finally {
+    try { conn.close(); } catch { /* já fechada */ }
+  }
 }
 
 Deno.serve(async (req) => {
@@ -113,21 +182,16 @@ Deno.serve(async (req) => {
 </body></html>`;
 
     try {
-      const client = new SMTPClient({
-        connection: {
-          hostname: smtpHost,
-          port: smtpPort,
-          tls: smtpPort === 465,
-          auth: { username: smtpUser, password: smtpPass },
-        },
-      });
-      await client.send({
+      await sendMailStartTls({
+        host: smtpHost,
+        port: smtpPort === 465 ? 587 : smtpPort,
+        user: smtpUser,
+        pass: smtpPass,
         from: `Nova Aliança Esperança <${smtpUser}>`,
         to: schedule.person_email,
         subject: `Você foi escalado(a): ${schedule.function_label} — ${schedule.service_name}`,
         html,
       });
-      await client.close();
     } catch (sendErr) {
       await supabase.from('service_schedules')
         .update({ email_status: 'falhou', updated_at: new Date().toISOString() })
