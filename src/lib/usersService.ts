@@ -1,7 +1,7 @@
 import { getSupabase } from './supabase';
 
 export type ManagedRole =
-  | 'admin' | 'pastor' | 'supervisor' | 'leader' | 'louvor' | 'kids' | 'member' | 'tesoureiro';
+  | 'admin' | 'pastor' | 'supervisor' | 'leader' | 'louvor' | 'kids' | 'member';
 
 export const ROLE_OPTIONS: { value: ManagedRole; label: string; hint: string }[] = [
   { value: 'admin', label: 'Administrador', hint: 'Acesso total, incluindo usuários' },
@@ -10,7 +10,6 @@ export const ROLE_OPTIONS: { value: ManagedRole; label: string; hint: string }[]
   { value: 'leader', label: 'Líder de célula', hint: 'Somente a própria célula' },
   { value: 'louvor', label: 'Ministério de Louvor', hint: 'Financeiro, confraternização e agenda do louvor' },
   { value: 'kids', label: 'Equipe Kids', hint: 'Módulo Kids (check-in e turmas)' },
-  { value: 'tesoureiro', label: 'Tesoureiro', hint: 'Módulo Financeiro completo' },
   { value: 'member', label: 'Membro', hint: 'Trilhas e conteúdo interno básico' },
 ];
 
@@ -21,6 +20,7 @@ export interface ManagedUser {
   username: string;
   role: ManagedRole | null;
   is_louvor_member: boolean;
+  is_tesoureiro: boolean;
   confirmed: boolean;
   invited_at: string | null;
   last_sign_in_at: string | null;
@@ -47,18 +47,18 @@ export const listManagedUsers = async (): Promise<ManagedUser[]> =>
   (await callManageUsers<{ users: ManagedUser[] }>({ action: 'list' })).users;
 
 export const inviteManagedUser = (input: {
-  name: string; email: string; role: ManagedRole; is_louvor_member: boolean;
+  name: string; email: string; role: ManagedRole; is_louvor_member: boolean; is_tesoureiro: boolean;
 }) => callManageUsers({ action: 'invite', ...input });
 
 export const resendInvite = (user: ManagedUser) =>
   callManageUsers({
     action: 'resend', email: user.email, name: user.name,
-    role: user.role ?? 'member', is_louvor_member: user.is_louvor_member,
+    role: user.role ?? 'member', is_louvor_member: user.is_louvor_member, is_tesoureiro: user.is_tesoureiro,
   });
 
 export const updateManagedUser = (
   id: string,
-  patch: { role?: ManagedRole; name?: string; is_louvor_member?: boolean },
+  patch: { role?: ManagedRole; name?: string; is_louvor_member?: boolean; is_tesoureiro?: boolean },
 ) => callManageUsers({ action: 'update', id, ...patch });
 
 export const deleteManagedUser = (id: string) =>

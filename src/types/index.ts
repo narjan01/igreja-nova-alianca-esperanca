@@ -181,7 +181,7 @@ export interface ChurchEvent {
   synced_at?: string;
 }
 
-export type UserRole = 'admin' | 'pastor' | 'supervisor' | 'leader' | 'louvor' | 'member' | 'kids' | 'tesoureiro';
+export type UserRole = 'admin' | 'pastor' | 'supervisor' | 'leader' | 'louvor' | 'member' | 'kids';
 
 export interface AuthUser {
   id: string;
@@ -192,6 +192,7 @@ export interface AuthUser {
   network?: string; // Ex: 'Jovens', 'Adultos', 'Adolescentes', 'Mulheres', etc.
   supervisorName?: string;
   isLouvorMember?: boolean; // Usuário também pode pertencer ao louvor
+  isTesoureiro?: boolean; // Acesso ao Financeiro, à parte do cargo
   photo?: string;
 }
 
