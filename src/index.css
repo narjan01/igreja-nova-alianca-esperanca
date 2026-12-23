@@ -1,1 +1,21 @@
 @import "tailwindcss";
+
+/* Painel: leitura e toque confortáveis no celular (IHC) */
+@media (max-width: 640px) {
+  .admin-panel input,
+  .admin-panel select,
+  .admin-panel textarea {
+    font-size: 16px; /* evita zoom automático ao tocar no campo */
+    min-height: 44px;
+  }
+  .admin-panel button {
+    min-height: 40px;
+  }
+  .admin-panel table {
+    font-size: 13px;
+  }
+}
+.admin-panel :focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}

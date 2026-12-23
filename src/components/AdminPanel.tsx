@@ -100,8 +100,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     visitor: 'bg-sky-500/20 text-sky-300 border-sky-500/40'
   };
 
+
+  const moduleGuides: Record<MainModule, { title: string; what: string; tip: string }> = {
+    'minha-area': { title: 'Minha Área', what: 'Sua célula e os colegas dela, suas trilhas de crescimento e seus filhos no Kids.', tip: 'É a sua página pessoal dentro da igreja.' },
+    igreja: { title: 'Igreja', what: 'Membros cadastrados e os cultos/eventos que vêm da inChurch.', tip: 'Os dados são atualizados automaticamente a cada 2 horas.' },
+    redes: { title: 'Redes', what: 'As redes que agrupam as células (Ekballo, Jovens, Adolescentes…).', tip: 'Toque numa rede para ver as células dela.' },
+    celulas: { title: 'Células', what: 'Cada célula com liderança, dia, local e lista de membros.', tip: 'Você só enxerga as células sob sua responsabilidade.' },
+    louvor: { title: 'Louvor', what: 'Mensalidades, fundo da confraternização e escalas/chamada do ministério.', tip: 'Use as abas internas para trocar de assunto.' },
+    trilhas: { title: 'Trilhas', what: 'Jornadas de crescimento passo a passo, no seu ritmo.', tip: 'Marque cada passo concluído para avançar.' },
+    kids: { title: 'Kids', what: 'Suas crianças: cadastro, se estão na salinha, histórico dos cultos e avaliação do dia.', tip: 'A equipe faz check-in com código de segurança na entrada.' },
+    escalas: { title: 'Escalas', what: 'Quem faz o quê em cada culto — direção, oração, dízimo, palavra e as tarefas das células.', tip: 'Ao salvar, a pessoa recebe um e-mail com as instruções.' },
+    financeiro: { title: 'Financeiro', what: 'Entradas, saídas, contas e relatórios da igreja.', tip: 'Comece pelo Resumo do mês; lance em Lançamentos.' },
+    usuarios: { title: 'Usuários', what: 'Quem tem acesso ao painel e o que cada pessoa pode ver e fazer.', tip: 'Louvor, Tesoureiro e Kids são permissões extras, à parte do cargo.' },
+    integracoes: { title: 'Integrações', what: 'Ligações técnicas do site com inChurch, YouTube e banco de dados.', tip: 'Área técnica — só mexa se souber o que está fazendo.' },
+  };
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans selection:bg-blue-500/30 selection:text-blue-200">
+    <div className="admin-panel min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans selection:bg-blue-500/30 selection:text-blue-200">
       
       {/* Top Header */}
       <header className="border-b border-zinc-800/80 bg-zinc-900/90 backdrop-blur-md sticky top-0 z-40">
@@ -121,13 +136,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <div>
               <h1 className="text-sm sm:text-base font-black tracking-tight text-white flex items-center gap-2">
-                Painel Interno de Gestão
+                Área do Membro
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-sky-300 border border-blue-500/30">
                   INA Esperança
                 </span>
               </h1>
               <p className="text-[11px] text-zinc-400 hidden sm:block">
-                Controle por Nível de Acesso da Liderança
+                Toque numa aba abaixo para começar
               </p>
             </div>
           </div>
@@ -139,7 +154,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-2 ${roleBadgeColors[currentUser.role]}`}>
               <div className="w-2 h-2 rounded-full bg-emerald-400"></div>
               <div className="text-left">
-                <span className="block leading-tight">{currentUser.name}</span>
+                <span className="block leading-tight max-w-28 truncate sm:max-w-none">{currentUser.name}</span>
                 <span className="text-[9px] opacity-80 uppercase block font-mono">
                   {AuthService.getRoleLabel(currentUser.role)}
                 </span>
@@ -162,13 +177,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* BARRA PRINCIPAL DE MÓDULOS (CONTROLADA POR NÍVEL DE ACESSO)              */}
         {/* ========================================================================= */}
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <nav className="flex space-x-1 sm:space-x-2 border-t border-zinc-800/80 py-2 overflow-x-auto scrollbar-none">
+          <nav aria-label="Áreas do painel" className="flex gap-1.5 sm:gap-2 border-t border-zinc-800/80 py-2.5 overflow-x-auto scrollbar-none snap-x -mx-4 px-4 sm:mx-0 sm:px-0">
             
             {/* MÓDULO 1: CONTROLE DA IGREJA (Admin & Pastores) */}
             {true && (
               <button
                 onClick={() => setActiveModule('minha-area')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'minha-area'
                     ? 'bg-sky-600 text-white shadow-md shadow-sky-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -182,14 +197,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessIgreja && (
               <button
                 onClick={() => setActiveModule('igreja')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'igreja'
                     ? 'bg-blue-600 text-white shadow-md shadow-blue-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
                 }`}
               >
                 <Church className="w-4 h-4" />
-                <span>Módulo 1: Controle da Igreja</span>
+                <span>Igreja</span>
               </button>
             )}
 
@@ -197,14 +212,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessRedes && (
               <button
                 onClick={() => setActiveModule('redes')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'redes'
                     ? 'bg-amber-500 text-zinc-950 shadow-md shadow-amber-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
                 }`}
               >
                 <Layers className="w-4 h-4" />
-                <span>Módulo 2: Controle de Redes</span>
+                <span>Redes</span>
               </button>
             )}
 
@@ -212,14 +227,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessCelulas && (
               <button
                 onClick={() => setActiveModule('celulas')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'celulas'
                     ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
                 }`}
               >
                 <Home className="w-4 h-4" />
-                <span>Módulo 3: Controle de Células</span>
+                <span>Células</span>
               </button>
             )}
 
@@ -227,14 +242,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessLouvor && (
               <button
                 onClick={() => setActiveModule('louvor')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'louvor'
                     ? 'bg-pink-600 text-white shadow-md shadow-pink-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
                 }`}
               >
                 <Music className="w-4 h-4" />
-                <span>Módulo 4: Ministério de Louvor</span>
+                <span>Louvor</span>
               </button>
             )}
 
@@ -242,7 +257,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessTrilhas && (
               <button
                 onClick={() => setActiveModule('trilhas')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'trilhas'
                     ? 'bg-teal-600 text-white shadow-md shadow-teal-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -257,7 +272,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessKids && (
               <button
                 onClick={() => setActiveModule('kids')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'kids'
                     ? 'bg-amber-500 text-zinc-950 shadow-md shadow-amber-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -272,7 +287,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessEscalas && (
               <button
                 onClick={() => setActiveModule('escalas')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'escalas'
                     ? 'bg-amber-600 text-white shadow-md shadow-amber-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -287,7 +302,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessFinanceiro && (
               <button
                 onClick={() => setActiveModule('financeiro')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'financeiro'
                     ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -302,7 +317,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessUsuarios && (
               <button
                 onClick={() => setActiveModule('usuarios')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'usuarios'
                     ? 'bg-purple-600 text-white shadow-md shadow-purple-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -317,14 +332,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessIntegracoes && (
               <button
                 onClick={() => setActiveModule('integracoes')}
-                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'integracoes'
                     ? 'bg-zinc-700 text-white shadow-md'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
                 }`}
               >
                 <FolderGit2 className="w-4 h-4" />
-                <span>Supabase & GitHub</span>
+                <span>Integrações</span>
               </button>
             )}
 
@@ -409,7 +424,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </header>
 
       {/* Conteúdo Principal do Módulo Ativo */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 w-full flex-1">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 w-full flex-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="mb-5 rounded-2xl bg-zinc-900/70 border border-zinc-800 px-4 py-3.5 sm:px-5">
+          <p className="text-sm text-zinc-300 leading-relaxed">
+            <strong className="text-white">{moduleGuides[activeModule].title}.</strong>{' '}
+            {moduleGuides[activeModule].what}
+          </p>
+          <p className="text-xs text-zinc-500 mt-1">💡 {moduleGuides[activeModule].tip}</p>
+        </div>
         
         {/* MÓDULO 1: CONTROLE DA IGREJA */}
         {activeModule === 'minha-area' && (
