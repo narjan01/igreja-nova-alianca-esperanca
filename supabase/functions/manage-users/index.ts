@@ -111,6 +111,20 @@ Deno.serve(async (req) => {
       return Response.json({ ok: true }, { headers: cors });
     }
 
+    if (action === 'set_password') {
+      const { id, password } = body;
+      if (!id) return Response.json({ error: 'Usuário não informado' }, { status: 400, headers: cors });
+      if (!password || String(password).length < 8) {
+        return Response.json({ error: 'A senha precisa ter pelo menos 8 caracteres' }, { status: 400, headers: cors });
+      }
+      const { error } = await admin.auth.admin.updateUserById(id, {
+        password: String(password),
+        email_confirm: true,
+      });
+      if (error) return Response.json({ error: error.message }, { status: 400, headers: cors });
+      return Response.json({ ok: true }, { headers: cors });
+    }
+
     if (action === 'delete') {
       const { id } = body;
       if (!id) return Response.json({ error: 'Usuário não informado' }, { status: 400, headers: cors });
