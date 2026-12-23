@@ -26,3 +26,12 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python scripts/sync_youtube.py
+
+
+      - name: Sincronizar financeiro da inChurch
+        env:
+          INCHURCH_API_KEY: ${{ secrets.INCHURCH_API_KEY }}
+          INCHURCH_API_SECRET: ${{ secrets.INCHURCH_API_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/sync_financeiro.py
