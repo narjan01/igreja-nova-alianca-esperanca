@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { TrendingUp, TrendingDown, Wallet, AlertTriangle, Plus, Trash2, Check, Search, Download, Printer, Landmark } from 'lucide-react';
 import { AuthUser } from '../types';
 import {
-  FinEntry, FinAccount, getFinEntries, getFinAccounts, getFinCategories,
+  FinEntry, FinAccount, FinLocalAccount, getFinEntries, getFinAccounts, getFinCategories,
   createLocalEntry, setEntryPaid, deleteLocalEntry, PAYMENT_METHODS,
+  getLocalAccounts, createLocalAccount, updateLocalAccount, deleteLocalAccount,
 } from '../lib/financeService';
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -11,11 +12,13 @@ const entryDate = (e: FinEntry) => e.payment_date || e.accrual_date || e.due_dat
 const monthKey = (d: string) => d.slice(0, 7);
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
-type Tab = 'resumo' | 'lancamentos' | 'pagar' | 'receber' | 'relatorios';
+type Tab = 'resumo' | 'lancamentos' | 'pagar' | 'receber' | 'contas' | 'relatorios';
 
 export const FinanceManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUser }) => {
   const [entries, setEntries] = useState<FinEntry[]>([]);
   const [accounts, setAccounts] = useState<FinAccount[]>([]);
+  const [localAccounts, setLocalAccounts] = useState<FinLocalAccount[]>([]);
+  const [newAccount, setNewAccount] = useState({ name: '', balance: '' });
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('resumo');
@@ -30,9 +33,10 @@ export const FinanceManagement: React.FC<{ currentUser: AuthUser }> = ({ current
   });
 
   const load = async () => {
-    const [e, a, c] = await Promise.all([getFinEntries(), getFinAccounts(), getFinCategories()]);
+    const [e, a, c, la] = await Promise.all([getFinEntries(), getFinAccounts(), getFinCategories(), getLocalAccounts()]);
     setEntries(e);
     setAccounts(a);
+    setLocalAccounts(la);
     const names = new Set<string>();
     c.inchurch.forEach((x) => names.add(x.name));
     c.local.forEach((x) => names.add(x.name));
@@ -51,7 +55,11 @@ export const FinanceManagement: React.FC<{ currentUser: AuthUser }> = ({ current
 
   const entradas = sum(monthEntries, 'credit');
   const saidas = sum(monthEntries, 'debit');
-  const saldoContas = accounts.reduce((acc, a) => acc + Number(a.current_balance ?? a.initial_balance ?? 0), 0);
+  const localBalance = (a: FinLocalAccount) => a.initial_balance + entries
+    .filter((e) => e.is_paid && e.account_name === a.name)
+    .reduce((acc, e) => acc + (e.transaction_type === 'credit' ? 1 : -1) * (e.paid_amount ?? e.amount), 0);
+  const saldoContas = accounts.reduce((acc, a) => acc + Number(a.current_balance ?? a.initial_balance ?? 0), 0)
+    + localAccounts.filter((a) => a.is_active).reduce((acc, a) => acc + localBalance(a), 0);
   const today = todayISO();
   const vencidos = entries.filter((e) => !e.is_paid && e.due_date && e.due_date < today);
   const aPagar = entries.filter((e) => !e.is_paid && e.transaction_type === 'debit')
@@ -225,7 +233,7 @@ export const FinanceManagement: React.FC<{ currentUser: AuthUser }> = ({ current
           <select value={form.account_name} onChange={(e) => setForm({ ...form, account_name: e.target.value })} className={inputCls}>
             <option value="">Conta / caixa…</option>
             {accounts.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
-            <option value="Caixa em espécie">Caixa em espécie</option>
+            {localAccounts.filter((a) => a.is_active).map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
           </select>
           <select value={form.payment_method} onChange={(e) => setForm({ ...form, payment_method: e.target.value })} className={inputCls}>
             {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -242,7 +250,7 @@ export const FinanceManagement: React.FC<{ currentUser: AuthUser }> = ({ current
       )}
 
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {([['resumo', 'Resumo'], ['lancamentos', 'Lançamentos'], ['pagar', `A pagar (${aPagar.length})`], ['receber', `A receber (${aReceber.length})`], ['relatorios', 'Relatórios']] as [Tab, string][]).map(([key, label]) => (
+        {([['resumo', 'Resumo'], ['lancamentos', 'Lançamentos'], ['pagar', `A pagar (${aPagar.length})`], ['receber', `A receber (${aReceber.length})`], ['contas', 'Contas'], ['relatorios', 'Relatórios']] as [Tab, string][]).map(([key, label]) => (
           <button key={key} onClick={() => setTab(key)}
             className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold ${tab === key ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-zinc-300'}`}>
             {label}
@@ -257,7 +265,7 @@ export const FinanceManagement: React.FC<{ currentUser: AuthUser }> = ({ current
               { label: 'Entradas do mês', value: entradas, icon: TrendingUp, cls: 'text-emerald-400' },
               { label: 'Saídas do mês', value: saidas, icon: TrendingDown, cls: 'text-red-400' },
               { label: 'Resultado do mês', value: entradas - saidas, icon: Wallet, cls: entradas - saidas >= 0 ? 'text-emerald-400' : 'text-red-400' },
-              { label: 'Saldo nas contas (inChurch)', value: saldoContas, icon: Landmark, cls: 'text-sky-400' },
+              { label: 'Saldo nas contas', value: saldoContas, icon: Landmark, cls: 'text-sky-400' },
             ].map((c) => (
               <div key={c.label} className="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4">
                 <c.icon className={`w-5 h-5 ${c.cls}`} />
@@ -300,6 +308,12 @@ export const FinanceManagement: React.FC<{ currentUser: AuthUser }> = ({ current
                 <div key={a.id} className="flex justify-between text-sm">
                   <span className="text-zinc-300">{a.name}</span>
                   <strong className="text-white">{brl(Number(a.current_balance ?? a.initial_balance ?? 0))}</strong>
+                </div>
+              ))}
+              {localAccounts.filter((a) => a.is_active).map((a) => (
+                <div key={a.id} className="flex justify-between text-sm">
+                  <span className="text-zinc-300">{a.name}</span>
+                  <strong className="text-white">{brl(localBalance(a))}</strong>
                 </div>
               ))}
             </div>
@@ -348,6 +362,70 @@ export const FinanceManagement: React.FC<{ currentUser: AuthUser }> = ({ current
         <div className="space-y-3">
           {aReceber.length === 0 && <p className="text-sm text-zinc-500">Nada a receber em aberto.</p>}
           {aReceber.map(entryRow)}
+        </div>
+      )}
+
+      {tab === 'contas' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 sm:p-5 space-y-3">
+            <h3 className="text-sm font-black text-white">Nova conta / caixa</h3>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input placeholder="Nome da conta (ex.: Caixa em espécie, Banco Inter, Pix da igreja…)"
+                value={newAccount.name} onChange={(e) => setNewAccount({ ...newAccount, name: e.target.value })} className={inputCls} />
+              <input placeholder="Saldo inicial (ex.: 500,00)" inputMode="decimal"
+                value={newAccount.balance} onChange={(e) => setNewAccount({ ...newAccount, balance: e.target.value })} className={inputCls} />
+              <button
+                onClick={async () => {
+                  if (!newAccount.name.trim()) { setNotice('Informe o nome da conta.'); return; }
+                  try {
+                    await createLocalAccount(newAccount.name.trim(), Number(newAccount.balance.replace(',', '.')) || 0);
+                    setNewAccount({ name: '', balance: '' });
+                    setNotice('Conta criada.');
+                    load();
+                  } catch (err) { setNotice(err instanceof Error ? err.message : 'Erro ao criar conta.'); }
+                }}
+                className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-black px-4 py-2.5">
+                <Plus className="w-4 h-4" /> Criar conta
+              </button>
+            </div>
+            <p className="text-[11px] text-zinc-500">O saldo da conta do painel é o saldo inicial mais os lançamentos baixados nela. Contas da inChurch entram por sincronização e não são editáveis aqui.</p>
+          </div>
+
+          <div className="space-y-3">
+            {localAccounts.map((a) => (
+              <div key={a.id} className="flex items-center gap-3 rounded-xl bg-zinc-900/70 border border-zinc-800 px-4 py-3">
+                <Landmark className="w-5 h-5 text-emerald-400 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-white truncate">{a.name} <span className="text-[10px] text-zinc-500 font-semibold">painel{a.is_active ? '' : ' · inativa'}</span></p>
+                  <p className="text-[11px] text-zinc-500">Saldo inicial {brl(a.initial_balance)}</p>
+                </div>
+                <strong className="text-white">{brl(localBalance(a))}</strong>
+                <button title={a.is_active ? 'Desativar' : 'Reativar'}
+                  onClick={async () => { await updateLocalAccount(a.id, { is_active: !a.is_active }); load(); }}
+                  className="p-2 rounded-lg bg-zinc-800 text-zinc-400 text-[11px] font-bold">
+                  {a.is_active ? 'Desativar' : 'Reativar'}
+                </button>
+                <button title="Excluir conta"
+                  onClick={async () => { if (window.confirm(`Excluir a conta ${a.name}? Os lançamentos dela continuam no histórico.`)) { await deleteLocalAccount(a.id); load(); } }}
+                  className="p-2 rounded-lg bg-zinc-800 text-zinc-400 hover:text-red-400">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+            {accounts.map((a) => (
+              <div key={a.id} className="flex items-center gap-3 rounded-xl bg-zinc-900/70 border border-zinc-800 px-4 py-3">
+                <Landmark className="w-5 h-5 text-sky-400 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-white truncate">{a.name} <span className="text-[10px] text-zinc-500 font-semibold">inChurch</span></p>
+                  <p className="text-[11px] text-zinc-500">Sincronizada automaticamente</p>
+                </div>
+                <strong className="text-white">{brl(Number(a.current_balance ?? a.initial_balance ?? 0))}</strong>
+              </div>
+            ))}
+            {localAccounts.length === 0 && accounts.length === 0 && (
+              <p className="text-sm text-zinc-500">Nenhuma conta ainda — crie a primeira acima.</p>
+            )}
+          </div>
         </div>
       )}
 
