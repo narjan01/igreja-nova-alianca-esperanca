@@ -15,6 +15,7 @@ import { KidsManagement } from './KidsManagement';
 import { SchedulesManagement } from './SchedulesManagement';
 import { UsersManagement } from './UsersManagement';
 import { FinanceManagement } from './FinanceManagement';
+import { MemberHome } from './MemberHome';
 import { 
   Users, 
   Home, 
@@ -45,7 +46,7 @@ interface AdminPanelProps {
   onLogout: () => void;
 }
 
-type MainModule = 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'financeiro' | 'usuarios' | 'integracoes';
+type MainModule = 'minha-area' | 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'financeiro' | 'usuarios' | 'integracoes';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   currentUser, 
@@ -70,7 +71,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (canAccessRedes) return 'redes';
     if (canAccessCelulas) return 'celulas';
     if (canAccessLouvor) return 'louvor';
-    return 'trilhas';
+    return 'minha-area';
   };
 
   const [activeModule, setActiveModule] = useState<MainModule>(getInitialModule);
@@ -163,6 +164,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <nav className="flex space-x-1 sm:space-x-2 border-t border-zinc-800/80 py-2 overflow-x-auto scrollbar-none">
             
             {/* MÓDULO 1: CONTROLE DA IGREJA (Admin & Pastores) */}
+            {true && (
+              <button
+                onClick={() => setActiveModule('minha-area')}
+                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  activeModule === 'minha-area'
+                    ? 'bg-sky-600 text-white shadow-md shadow-sky-950/60'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                }`}
+              >
+                <Home className="w-4 h-4" />
+                <span>Minha Área</span>
+              </button>
+            )}
+
             {canAccessIgreja && (
               <button
                 onClick={() => setActiveModule('igreja')}
@@ -396,6 +411,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 w-full flex-1">
         
         {/* MÓDULO 1: CONTROLE DA IGREJA */}
+        {activeModule === 'minha-area' && (
+          <ErrorBoundary key={'minha-area'} moduleName="Minha Área">
+          <MemberHome currentUser={currentUser} onOpenModule={(m) => setActiveModule(m)} />
+          </ErrorBoundary>
+        )}
+
         {activeModule === 'igreja' && canAccessIgreja && (
           <ErrorBoundary key={'igreja'} moduleName="Controle da Igreja">
           <div>
