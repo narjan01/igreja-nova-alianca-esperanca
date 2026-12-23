@@ -134,17 +134,22 @@ Deno.serve(async (req) => {
 
     // Destinatários: liderança da célula + membros da lista (roster) com e-mail
     const recipients = new Map<string, string>();
-    const { data: cell } = await supabase
-      .from('cells').select('leaders, supervisors, auxiliaries').eq('id', schedule.cell_id).maybeSingle();
-    for (const group of [cell?.leaders, cell?.supervisors, cell?.auxiliaries]) {
-      if (Array.isArray(group)) {
-        for (const p of group) {
-          if (p?.email) recipients.set(String(p.email).toLowerCase(), p.name || '');
+    const allCells = schedule.cell_id === 0;
+    let cellsQuery = supabase.from('cells').select('leaders, supervisors, auxiliaries');
+    if (!allCells) cellsQuery = cellsQuery.eq('id', schedule.cell_id);
+    const { data: cellRows } = await cellsQuery;
+    for (const cell of cellRows ?? []) {
+      for (const group of [cell?.leaders, cell?.supervisors, cell?.auxiliaries]) {
+        if (Array.isArray(group)) {
+          for (const p of group) {
+            if (p?.email) recipients.set(String(p.email).toLowerCase(), p.name || '');
+          }
         }
       }
     }
-    const { data: roster } = await supabase
-      .from('cell_roster').select('member_id, member_name').eq('cell_id', schedule.cell_id);
+    let rosterQuery = supabase.from('cell_roster').select('member_id, member_name');
+    if (!allCells) rosterQuery = rosterQuery.eq('cell_id', schedule.cell_id);
+    const { data: roster } = await rosterQuery;
     const memberIds = (roster ?? []).map((r) => r.member_id).filter(Boolean);
     if (memberIds.length > 0) {
       const { data: members } = await supabase
@@ -155,7 +160,7 @@ Deno.serve(async (req) => {
     }
     if (recipients.size === 0) {
       return Response.json(
-        { error: `Nenhum membro da célula ${schedule.cell_name} tem e-mail na base — cadastre os e-mails na inChurch e aguarde a sincronização.` },
+        { error: `Nenhum membro de ${schedule.cell_name} tem e-mail na base — cadastre os e-mails na inChurch e aguarde a sincronização.` },
         { status: 400, headers: cors },
       );
     }
@@ -182,7 +187,9 @@ Deno.serve(async (req) => {
       <p style="margin:0 0 6px;color:#f59e0b;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase">Escala da célula</p>
       <h1 style="margin:0 0 14px;font-size:24px;color:#ffffff">Olá, ${escapeHtml(firstName)}! 🙏</h1>
       <p style="margin:0 0 18px;line-height:1.6">
-        A Célula <strong style="color:#fbbf24">${escapeHtml(schedule.cell_name)}</strong> ${escapeHtml(intro)},
+        ${schedule.cell_id === 0
+          ? `Todas as células foram escaladas: <strong style="color:#fbbf24">${escapeHtml(schedule.function_label)}</strong>,`
+          : `A Célula <strong style="color:#fbbf24">${escapeHtml(schedule.cell_name)}</strong> ${escapeHtml(intro)},`}
         no dia <strong>${escapeHtml(dateLabel)}</strong>, para o <strong>${escapeHtml(schedule.service_name)}</strong>.
         <strong>Contamos com a sua presença!</strong>
       </p>
@@ -210,7 +217,7 @@ Deno.serve(async (req) => {
           user: smtpUser, pass: smtpPass,
           from: `Nova Aliança Esperança <${smtpUser}>`,
           to: email,
-          subject: `Célula ${schedule.cell_name} escalada: ${schedule.function_label} — ${schedule.service_name}`,
+          subject: schedule.cell_id === 0 ? `Todas as células escaladas: ${schedule.function_label} — ${schedule.service_name}` : `Célula ${schedule.cell_name} escalada: ${schedule.function_label} — ${schedule.service_name}`,
           html,
         });
         sent++;

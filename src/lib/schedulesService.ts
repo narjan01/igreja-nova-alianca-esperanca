@@ -240,7 +240,7 @@ export async function saveCellScheduleAndNotify(input: {
   service_date: string;
   service_name: string;
   fn: ScheduleFunction;
-  cell: CellOption;
+  cell: CellOption; // id 0 = todas as células
   created_by: string;
 }): Promise<{ schedule: CellSchedule; sent: number; total: number }> {
   const supabase = getSupabase();
