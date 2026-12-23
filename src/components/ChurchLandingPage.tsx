@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ChurchEvent, ChurchNews } from '../types';
 import { ChurchDataService } from '../lib/churchDataService';
 import SermonsSection from './SermonsSection';
@@ -36,7 +36,10 @@ import {
   Info,
   Sparkles,
   Newspaper,
-  Quote
+  Quote,
+  Home,
+  MoreHorizontal,
+  PlayCircle
 } from 'lucide-react';
 
 interface ChurchLandingPageProps {
@@ -107,6 +110,20 @@ const sundayServiceFor = (date: Date) => {
 };
 
 
+/** Cultos fixos ordenados pela próxima ocorrência (hoje primeiro). */
+const sortedWeeklySchedule = () =>
+  WEEKLY_SCHEDULE.map((item) => {
+    const next = nextOccurrence(item.weekday, item.time);
+    const sunday = item.weekday === 0 ? sundayServiceFor(next.date) : null;
+    return {
+      ...item,
+      next,
+      isToday: next.label.startsWith('hoje'),
+      title: sunday ? sunday.title : item.title,
+      description: sunday ? sunday.description : item.description,
+    };
+  }).sort((a, b) => a.next.date.getTime() - b.next.date.getTime());
+
 export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({ 
   onGoToAdmin 
 }) => {
@@ -116,6 +133,40 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
   const [selectedEvent, setSelectedEvent] = useState<ChurchEvent | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showMatrizModal, setShowMatrizModal] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const weeklySchedule = sortedWeeklySchedule();
+  const nextService = weeklySchedule[0];
+  const newsSectionRef = useRef<HTMLElement | null>(null);
+  const eventsSectionRef = useRef<HTMLElement | null>(null);
+  const [newsVisible, setNewsVisible] = useState(false);
+  const [eventsVisible, setEventsVisible] = useState(false);
+  const [newsInteracted, setNewsInteracted] = useState(false);
+  const [eventsInteracted, setEventsInteracted] = useState(false);
+  const reducedMotion = typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Autoplay só com a seção visível na tela (desktop; no mobile é swipe)
+  useEffect(() => {
+    const watch = (el: HTMLElement | null, set: (v: boolean) => void) => {
+      if (!el) return () => {};
+      const io = new IntersectionObserver(
+        ([entry]) => set(entry.isIntersecting),
+        { threshold: 0.35 },
+      );
+      io.observe(el);
+      return () => io.disconnect();
+    };
+    const offNews = watch(newsSectionRef.current, setNewsVisible);
+    const offEvents = watch(eventsSectionRef.current, setEventsVisible);
+    return () => { offNews(); offEvents(); };
+  }, [activeTab]);
+
+  const goToSection = (id: string) => {
+    setActiveTab('inicio');
+    setMoreOpen(false);
+    requestAnimationFrame(() =>
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }));
+  };
 
 
   // Estado das Notícias Habilitadas
@@ -219,24 +270,24 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
 
   // Transição automática de 1 por 1 a cada 5 segundos
   useEffect(() => {
-    if (currentAndFutureEvents.length <= 1 || isPaused || activeTab !== 'inicio') return;
+    if (currentAndFutureEvents.length <= 1 || isPaused || activeTab !== 'inicio' || !eventsVisible || eventsInteracted || reducedMotion) return;
     
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % currentAndFutureEvents.length);
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [currentAndFutureEvents.length, isPaused, activeTab]);
+  }, [currentAndFutureEvents.length, isPaused, activeTab, eventsVisible, eventsInteracted, reducedMotion]);
 
 
   // Autoplay para Notícias (6 segundos)
   useEffect(() => {
-    if (news.length <= 1 || isNewsPaused || activeTab !== 'inicio') return;
+    if (news.length <= 1 || isNewsPaused || activeTab !== 'inicio' || !newsVisible || newsInteracted || reducedMotion) return;
     const interval = setInterval(() => {
       setCurrentNewsSlide((prev) => (prev + 1) % news.length);
     }, 6000);
     return () => clearInterval(interval);
-  }, [news.length, isNewsPaused, activeTab]);
+  }, [news.length, isNewsPaused, activeTab, newsVisible, newsInteracted, reducedMotion]);
 
   useEffect(() => {
     if (currentNewsSlide >= news.length && news.length > 0) {
@@ -262,12 +313,20 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
 
   const formatEventDate = (datetimeStr?: string | null) => {
     if (!datetimeStr) return null;
-    const d = new Date(datetimeStr);
+    // Sem offset na string = horário local da igreja (America/Sao_Paulo);
+    // com offset/Z, converter para o fuso da igreja na exibição.
+    const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/.test(datetimeStr.trim());
+    const d = new Date(hasOffset ? datetimeStr : `${datetimeStr.trim()}-03:00`);
     if (isNaN(d.getTime())) return null;
+    const yearInTz = Number(new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Sao_Paulo', year: 'numeric',
+    }).format(d));
     return new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
       weekday: 'short',
       day: '2-digit',
       month: 'short',
+      ...(yearInTz !== new Date().getFullYear() ? { year: 'numeric' as const } : {}),
       hour: '2-digit',
       minute: '2-digit'
     }).format(d);
@@ -281,7 +340,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
       
       {/* Top Navbar */}
       <nav className="border-b border-blue-900/40 bg-zinc-950/90 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 lg:h-auto lg:py-3 flex items-center justify-between">
           
           {/* Logo Oficial da Igreja (Fundo Transparente) */}
           <div 
@@ -396,8 +455,8 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
             )}
           </div>
 
-          {/* Botão Mobile Hambúrguer */}
-          <div className="flex lg:hidden items-center gap-2">
+          {/* Mobile: navegação na bottom bar; topo fica só com a marca */}
+          <div className="hidden items-center gap-2">
             {onGoToAdmin && (
               <button
                 onClick={onGoToAdmin}
@@ -512,7 +571,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
       {/* ========================================================================= */}
       {/* SELEÇÃO DE ABAS RÁPIDA (SUB-BAR DESKTOP & MOBILE)                         */}
       {/* ========================================================================= */}
-      <div className="border-b border-zinc-800/80 bg-zinc-900/50 backdrop-blur-sm sticky top-[61px] z-30">
+      <div className="hidden lg:block border-b border-zinc-800/80 bg-zinc-900/50 backdrop-blur-sm sticky top-[61px] z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-start sm:justify-center gap-2 overflow-x-auto scrollbar-none">
           <button
             onClick={() => setActiveTab('inicio')}
@@ -570,8 +629,47 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
       {activeTab === 'inicio' && (
         <div className="space-y-12 sm:space-y-16 animate-in fade-in duration-300 pb-16">
           
-          {/* Banner Oficial Panorâmico (Sem botões redundantes) */}
-          <section className="pt-4 sm:pt-6 max-w-6xl mx-auto px-4 sm:px-6">
+          {/* Hero mobile: próximo culto dinâmico + atalhos */}
+          <section className="sm:hidden px-4 pt-4 space-y-3">
+            <div className="rounded-3xl border border-blue-500/30 bg-gradient-to-br from-blue-950 via-zinc-900 to-zinc-950 p-5 space-y-2 shadow-2xl shadow-blue-950/40">
+              <p className="text-[11px] font-black uppercase tracking-widest text-sky-400">
+                Próximo culto{nextService.isToday ? ' · Hoje' : ''}
+              </p>
+              <h2 className="text-2xl font-black text-white leading-tight">{nextService.title}</h2>
+              <p className="text-sm text-zinc-300 flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-sky-400" />
+                {nextService.isToday ? 'Hoje' : `${nextService.dayLabel}, ${nextService.next.label}`}
+                <span className="text-zinc-500">·</span>
+                <Clock className="w-4 h-4 text-sky-400" /> {nextService.time}
+              </p>
+              <div className="pt-2 flex gap-2">
+                <a href={GOOGLE_MAPS_LOCATION_URL} target="_blank" rel="noopener noreferrer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">
+                  <Navigation className="w-4 h-4" /> Como chegar
+                </a>
+                <button onClick={() => goToSection('programacao')}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-100 text-xs font-bold transition">
+                  <Calendar className="w-4 h-4 text-sky-400" /> Ver programação
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-4 gap-2 text-center">
+              {[
+                { label: 'Células', icon: Users, action: () => goToSection('noticias') },
+                { label: 'Pregações', icon: PlayCircle, action: () => goToSection('pregacoes') },
+                { label: '7 Pilares', icon: Layers, action: () => setActiveTab('pilares') },
+                { label: 'Maps', icon: MapPin, action: () => window.open(GOOGLE_MAPS_LOCATION_URL, '_blank') },
+              ].map(({ label, icon: Icon, action }) => (
+                <button key={label} onClick={action}
+                  className="rounded-2xl bg-zinc-900/70 border border-zinc-800 py-3 flex flex-col items-center gap-1.5 text-[11px] font-bold text-zinc-200">
+                  <Icon className="w-5 h-5 text-sky-400" />{label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Banner Oficial Panorâmico (desktop/tablet) */}
+          <section className="hidden sm:block pt-4 sm:pt-6 max-w-6xl mx-auto px-4 sm:px-6">
             <div className="rounded-2xl sm:rounded-3xl overflow-hidden border border-blue-500/30 shadow-2xl shadow-blue-950/40 relative group">
               <img 
                 src="/banner.png" 
@@ -587,11 +685,13 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
           {/* ========================================================================= */}
           {/* SLIDE 2: NOTÍCIAS HABILITADAS & COMUNICADOS DA IGREJA                     */}
           {/* ========================================================================= */}
-          <section 
-            id="noticias" 
-            className="max-w-6xl mx-auto px-4 sm:px-6 w-full space-y-4 sm:space-y-6"
+          <section
+            id="noticias"
+            ref={newsSectionRef}
+            className="max-w-6xl mx-auto px-4 sm:px-6 w-full space-y-4 sm:space-y-6 scroll-mt-[68px] lg:scroll-mt-32"
             onMouseEnter={() => setIsNewsPaused(true)}
             onMouseLeave={() => setIsNewsPaused(false)}
+            onPointerDown={() => setNewsInteracted(true)}
           >
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-1 border-b border-zinc-800/80">
               <div className="space-y-1.5">
@@ -609,17 +709,17 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
 
               {/* Controles de Navegação */}
               {news.length > 1 && (
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="hidden md:flex items-center gap-2 shrink-0">
                   <button
                     onClick={handlePrevNewsSlide}
-                    className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 hover:border-emerald-500/50 transition cursor-pointer shadow-sm"
+                    className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 hover:border-sky-500/50 transition cursor-pointer shadow-sm"
                     title="Notícia Anterior"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
                   <button
                     onClick={handleNextNewsSlide}
-                    className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 hover:border-emerald-500/50 transition cursor-pointer shadow-sm"
+                    className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 hover:border-sky-500/50 transition cursor-pointer shadow-sm"
                     title="Próxima Notícia"
                   >
                     <ChevronRight className="w-5 h-5" />
@@ -630,7 +730,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
 
             {loadingNews ? (
               <div className="py-20 text-center space-y-3 bg-zinc-900/40 rounded-3xl border border-zinc-800">
-                <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                <div className="w-8 h-8 border-2 border-sky-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
                 <p className="text-xs text-zinc-400">Carregando notícias da comunidade...</p>
               </div>
             ) : !currentNewsItem ? (
@@ -643,7 +743,28 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                 </p>
               </div>
             ) : currentNewsItem ? (
-              <div className="space-y-4">
+              <>
+              {/* Mobile: cards horizontais com swipe */}
+              <div className="sm:hidden flex overflow-x-auto snap-x snap-mandatory gap-3 -mx-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {news.map((item) => (
+                  <button key={item.id} onClick={() => setSelectedNews(item)}
+                    className="w-[86%] shrink-0 snap-start text-left rounded-3xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+                    <div className="flex gap-3 p-3">
+                      {item.image
+                        ? <img src={item.image} alt="" className="w-20 h-20 rounded-2xl object-cover shrink-0" />
+                        : <div className="w-20 h-20 rounded-2xl bg-zinc-800 flex items-center justify-center shrink-0"><Newspaper className="w-8 h-8 text-zinc-600" /></div>}
+                      <div className="min-w-0 space-y-1">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-blue-500/10 text-sky-400 border border-blue-500/20 text-[10px] font-bold">
+                          {item.badge || item.category}
+                        </span>
+                        <h3 className="text-sm font-black text-white leading-snug line-clamp-2">{item.title}</h3>
+                        {!item.evergreen && <p className="text-[11px] text-zinc-500">{formatNewsDate(item.date)}</p>}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <div className="hidden sm:block space-y-4">
                 <div
                   onClick={() => setSelectedNews(currentNewsItem)}
                   className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-emerald-500/30 bg-zinc-950 group shadow-2xl hover:border-emerald-400/60 transition duration-500 cursor-pointer w-full aspect-[16/9] flex flex-col justify-end"
@@ -672,9 +793,11 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                         <span>{currentNewsItem.badge || currentNewsItem.category}</span>
                       </span>
 
-                      <span className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-zinc-300 border border-white/10 text-xs font-medium">
-                        {formatNewsDate(currentNewsItem.date)}
-                      </span>
+                      {!currentNewsItem.evergreen && (
+                        <span className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-zinc-300 border border-white/10 text-xs font-medium">
+                          {formatNewsDate(currentNewsItem.date)}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -704,10 +827,10 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                           e.stopPropagation();
                           setSelectedNews(currentNewsItem);
                         }}
-                        className="px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-[11px] sm:text-xs md:text-sm font-bold shadow-xl shadow-emerald-950/60 flex items-center gap-1.5 sm:gap-2 transition cursor-pointer"
+                        className="px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-500 hover:to-sky-500 text-white text-[11px] sm:text-xs md:text-sm font-bold shadow-xl shadow-blue-950/60 flex items-center gap-1.5 sm:gap-2 transition cursor-pointer"
                       >
                         <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                        <span>Ler Notícia Completa</span>
+                        <span>Ver detalhes</span>
                         <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       </button>
 
@@ -733,7 +856,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                         onClick={() => setCurrentNewsSlide(idx)}
                         className={`transition-all duration-300 cursor-pointer ${
                           idx === currentNewsSlide
-                            ? 'w-8 h-2.5 rounded-full bg-emerald-400 shadow-md shadow-emerald-400/50'
+                            ? 'w-8 h-2.5 rounded-full bg-sky-400 shadow-md shadow-sky-400/50'
                             : 'w-2.5 h-2.5 rounded-full bg-zinc-700 hover:bg-zinc-500'
                         }`}
                         title={`Ver notícia ${idx + 1}: ${n.title}`}
@@ -742,17 +865,20 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                   </div>
                 )}
               </div>
+              </>
             ) : null}
           </section>
 
           {/* ========================================================================= */}
           {/* SLIDE 3: PROGRAMAÇÃO SEMANAL & CULTOS (PROPORÇÃO 16:9 WIDESCREEN)         */}
           {/* ========================================================================= */}
-          <section 
-            id="programacao" 
-            className="max-w-6xl mx-auto px-4 sm:px-6 w-full space-y-4 sm:space-y-6"
+          <section
+            id="programacao"
+            ref={eventsSectionRef}
+            className="max-w-6xl mx-auto px-4 sm:px-6 w-full space-y-4 sm:space-y-6 scroll-mt-[68px] lg:scroll-mt-32"
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
+            onPointerDown={() => setEventsInteracted(true)}
           >
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-1 border-b border-zinc-800/80">
               <div className="space-y-1.5">
@@ -771,7 +897,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
 
               {/* Controles de Navegação Rápida (Setas Prev / Next) */}
               {currentAndFutureEvents.length > 1 && (
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="hidden md:flex items-center gap-2 shrink-0">
                   <button
                     onClick={handlePrevSlide}
                     className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 hover:border-sky-500/50 transition cursor-pointer shadow-sm"
@@ -790,14 +916,35 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
               )}
             </div>
 
-            {/* Slide Grande de 1 Evento em Formato 16:9 */}
-            {/* Cultos fixos da semana — sempre visíveis */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {WEEKLY_SCHEDULE.map((item) => {
-                const next = nextOccurrence(item.weekday, item.time);
-                const sunday = item.weekday === 0 ? sundayServiceFor(next.date) : null;
-                const title = sunday ? sunday.title : item.title;
-                const description = sunday ? sunday.description : item.description;
+            {/* Mobile: lista compacta, próximo culto primeiro */}
+            <div className="sm:hidden rounded-3xl border border-zinc-800 bg-zinc-900/60 divide-y divide-zinc-800/80 overflow-hidden">
+              {weeklySchedule.map((item) => (
+                <div key={item.dayLabel} className="flex items-center gap-3 px-4 py-3.5">
+                  <div className="w-14 shrink-0">
+                    <p className={`text-[11px] font-black uppercase tracking-wide ${item.isToday ? 'text-sky-400' : 'text-zinc-500'}`}>
+                      {item.isToday ? 'Hoje' : item.dayLabel.slice(0, 3)}
+                    </p>
+                    <p className="text-sm font-black text-white">{item.time}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-black text-white leading-snug">{item.title}</h3>
+                    <p className="text-[11px] text-zinc-500">
+                      {item.isToday ? 'Hoje' : `${item.dayLabel}, ${item.next.label}`} às {item.time}
+                    </p>
+                  </div>
+                  {item.isToday && (
+                    <span className="ml-auto shrink-0 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black">HOJE</span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Cultos fixos da semana — sempre visíveis (desktop) */}
+            <div className="hidden sm:grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {weeklySchedule.map((item) => {
+                const next = item.next;
+                const title = item.title;
+                const description = item.description;
                 return (
                 <div
                   key={item.dayLabel}
@@ -830,7 +977,30 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                 <p className="text-xs text-zinc-400">Carregando eventos especiais...</p>
               </div>
             ) : currentAndFutureEvents.length === 0 ? null : currentEvent ? (
-              <div className="space-y-4">
+              <>
+              <div className="sm:hidden flex overflow-x-auto snap-x snap-mandatory gap-3 -mx-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {currentAndFutureEvents.map((ev) => (
+                  <button key={ev.id} onClick={() => setSelectedEvent(ev)}
+                    className="w-[86%] shrink-0 snap-start text-left rounded-3xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+                    {(ev.image || ev.thumbnail) && (
+                      <img src={ev.image || ev.thumbnail || ''} alt="" className="w-full aspect-video object-cover" />
+                    )}
+                    <div className="p-4 space-y-1.5">
+                      {ev.start_datetime && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/10 text-sky-400 border border-blue-500/20 text-[11px] font-bold">
+                          <Clock className="w-3 h-3" />
+                          <span className="first-letter:uppercase">{formatEventDate(ev.start_datetime)}</span>
+                        </span>
+                      )}
+                      <h3 className="text-base font-black text-white leading-snug line-clamp-2">{ev.title}</h3>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-400">
+                        Ver detalhes <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <div className="hidden sm:block space-y-4">
                 
                 {/* Card Cinematográfico 16:9 (proporção widescreen sem corte 4:4) */}
                 <div
@@ -898,7 +1068,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                         className="px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-500 hover:to-sky-500 text-white text-[11px] sm:text-xs md:text-sm font-bold shadow-xl shadow-blue-950/60 flex items-center gap-1.5 sm:gap-2 transition cursor-pointer"
                       >
                         <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                        <span>Ler Assunto Completo</span>
+                        <span>Ver detalhes</span>
                         <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       </button>
 
@@ -939,11 +1109,12 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                 )}
 
               </div>
+              </>
             ) : null}
           </section>
 
           {/* SEÇÃO: ONDE ESTAMOS & CANAIS OFICIAIS */}
-          <section id="localizacao" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
+          <section id="localizacao" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 scroll-mt-[68px] lg:scroll-mt-32">
             <div className="bg-zinc-900/60 border border-blue-900/40 rounded-3xl p-6 sm:p-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center shadow-xl">
               
               <div className="space-y-4">
@@ -958,7 +1129,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                 
                 <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
                   R. Joaquim Monteiro de Franca, nº 457<br />
-                  Gramame / Colinas do Sul — João Pessoa, PB, 58069-000.<br/>
+                  Gramame / Colinas do Sul — João Pessoa, PB, <span className="whitespace-nowrap">58069-000</span>.<br/>
                   Um ambiente de acolhimento, restauração e adoração para toda a sua família.
                 </p>
 
@@ -984,11 +1155,6 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                 </h4>
                 
                 <div className="space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-850">
-                    <span className="text-zinc-300 font-medium">Site Oficial:</span>
-                    <span className="text-sky-400 font-mono font-semibold">novaliancaesperancajp.com.br</span>
-                  </div>
-
                   <a
                     href={YOUTUBE_URL}
                     target="_blank"
@@ -997,10 +1163,10 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                   >
                     <div className="flex items-center gap-2 text-zinc-300">
                       <Youtube className="w-4 h-4 text-red-500" />
-                      <span className="font-medium">Canal do YouTube:</span>
+                      <span className="font-medium whitespace-nowrap">YouTube</span>
                     </div>
-                    <div className="flex items-center gap-1 text-red-400 group-hover:text-red-300 font-semibold font-mono text-[11px]">
-                      <span>@NVAEsperançaJPPB</span>
+                    <div className="flex items-center gap-1 text-red-400 group-hover:text-red-300 font-semibold font-mono text-[11px] min-w-0">
+                      <span className="truncate">@NVAEsperançaJPPB</span>
                       <ExternalLink className="w-3 h-3" />
                     </div>
                   </a>
@@ -1013,10 +1179,10 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                   >
                     <div className="flex items-center gap-2 text-zinc-300">
                       <Instagram className="w-4 h-4 text-pink-500" />
-                      <span className="font-medium">Instagram:</span>
+                      <span className="font-medium whitespace-nowrap">Instagram</span>
                     </div>
-                    <div className="flex items-center gap-1 text-pink-400 group-hover:text-pink-300 font-semibold font-mono text-[11px]">
-                      <span>@novaaliancaesperancajp</span>
+                    <div className="flex items-center gap-1 text-pink-400 group-hover:text-pink-300 font-semibold font-mono text-[11px] min-w-0">
+                      <span className="truncate">@novaaliancaesperancajp</span>
                       <ExternalLink className="w-3 h-3" />
                     </div>
                   </a>
@@ -1381,8 +1547,68 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
         </section>
       )}
 
+      {/* Bottom nav mobile */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800 pb-[env(safe-area-inset-bottom)]">
+        <div className="grid grid-cols-5 h-16">
+          {[
+            { label: 'Início', icon: Home, active: activeTab === 'inicio', action: () => { setActiveTab('inicio'); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+            { label: 'Palavra', icon: PlayCircle, active: false, action: () => goToSection('pregacoes') },
+            { label: 'Agenda', icon: Calendar, active: false, action: () => goToSection('programacao') },
+            { label: 'Sobre', icon: Church, active: activeTab === 'sobre', action: () => setActiveTab('sobre') },
+            { label: 'Mais', icon: MoreHorizontal, active: moreOpen, action: () => setMoreOpen(true) },
+          ].map(({ label, icon: Icon, active, action }) => (
+            <button key={label} onClick={action}
+              className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold ${active ? 'text-sky-400' : 'text-zinc-400'}`}>
+              <Icon className="w-5 h-5" />{label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {/* Folha "Mais" (mobile) */}
+      {moreOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end"
+          onClick={() => setMoreOpen(false)}>
+          <div className="w-full bg-zinc-950 border-t border-zinc-800 rounded-t-3xl p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] space-y-2 animate-in slide-in-from-bottom-4 duration-200"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between pb-2">
+              <span className="text-sm font-black text-white">Mais</span>
+              <button onClick={() => setMoreOpen(false)} className="p-1.5 rounded-lg bg-zinc-900 text-zinc-300" aria-label="Fechar">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {[
+              { label: 'Missão, Visão e Propósito', icon: Compass, action: () => { setActiveTab('missao'); setMoreOpen(false); } },
+              { label: 'Os 7 Pilares', icon: Layers, action: () => { setActiveTab('pilares'); setMoreOpen(false); } },
+              { label: 'Onde estamos', icon: MapPin, action: () => goToSection('localizacao') },
+            ].map(({ label, icon: Icon, action }) => (
+              <button key={label} onClick={action}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-zinc-900/80 text-zinc-100 text-sm font-semibold text-left">
+                <Icon className="w-4 h-4 text-sky-400" />{label}
+              </button>
+            ))}
+            <div className="grid grid-cols-2 gap-2">
+              <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 px-3 py-3 rounded-2xl bg-zinc-900 border border-pink-900/30 text-pink-300 text-xs font-bold">
+                <Instagram className="w-4 h-4" /> Instagram
+              </a>
+              <a href={YOUTUBE_URL} target="_blank" rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 px-3 py-3 rounded-2xl bg-zinc-900 border border-red-900/30 text-red-300 text-xs font-bold">
+                <Youtube className="w-4 h-4" /> YouTube
+              </a>
+            </div>
+            {onGoToAdmin && (
+              <button onClick={() => { setMoreOpen(false); onGoToAdmin(); }}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-blue-950 border border-blue-500/40 text-sky-200 text-sm font-bold text-left">
+                <ShieldCheck className="w-4 h-4" /> Área Restrita da Liderança
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Footer com Logo sem fundo branco e Redes Sociais */}
-      <footer className="border-t border-zinc-800/80 py-8 text-center text-xs text-zinc-500 space-y-4 px-4 mt-auto">
+      <footer className="border-t border-zinc-800/80 pt-8 pb-[calc(64px+env(safe-area-inset-bottom)+32px)] lg:pb-8 text-center text-xs text-zinc-500 space-y-4 px-4 mt-auto">
         <div className="flex items-center justify-center gap-3">
           <img src="/logo.png" alt="Logo" className="w-8 h-8 object-contain filter drop-shadow-md" />
           <span className="font-black text-zinc-200 text-sm tracking-tight">Igreja Nova Aliança Esperança</span>

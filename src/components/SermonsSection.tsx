@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, X, ChevronDown, ChevronLeft, ChevronRight, Maximize2, Youtube, BookOpen, Sparkles, CalendarDays, Share2 } from 'lucide-react';
 import { getRecentSermons, Sermon } from '../lib/sermonsService';
 
@@ -62,15 +62,31 @@ export default function SermonsSection() {
   const [mode, setMode] = useState<'full' | 'mini'>('full');
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [interacted, setInteracted] = useState(false);
+  const reducedMotion = typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { threshold: 0.35 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [sermons.length]);
 
   // Cards passando automaticamente, como nos outros tópicos do site
   useEffect(() => {
-    if (sermons.length <= 1 || paused || playing) return;
+    if (sermons.length <= 1 || paused || playing || !visible || interacted || reducedMotion) return;
     const interval = setInterval(() => {
       setSlide((prev) => (prev + 1) % sermons.length);
     }, 6000);
     return () => clearInterval(interval);
-  }, [sermons.length, paused, playing]);
+  }, [sermons.length, paused, playing, visible, interacted, reducedMotion]);
 
   useEffect(() => {
     getRecentSermons(4).then(setSermons);
@@ -103,7 +119,7 @@ export default function SermonsSection() {
   };
 
   return (
-    <section id="pregacoes" className="max-w-6xl mx-auto px-4 sm:px-6 w-full space-y-4 sm:space-y-6">
+    <section id="pregacoes" ref={sectionRef} onPointerDown={() => setInteracted(true)} className="max-w-6xl mx-auto px-4 sm:px-6 w-full space-y-4 sm:space-y-6 scroll-mt-[68px] lg:scroll-mt-32">
       <div className="space-y-1.5 pb-1 border-b border-zinc-800/80">
         <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-red-500/10 text-red-400 text-xs font-bold border border-red-500/20">
           <Youtube className="w-3.5 h-3.5" />
