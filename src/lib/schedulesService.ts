@@ -229,7 +229,7 @@ export async function getCellSchedules(serviceDate: string): Promise<CellSchedul
   const supabase = getSupabase();
   if (!supabase) return [];
   const { data, error } = await supabase
-    .from('cell_schedules')
+    .from('cell_service_schedules')
     .select('*')
     .eq('service_date', serviceDate);
   if (error || !data) return [];
@@ -240,13 +240,13 @@ export async function saveCellScheduleAndNotify(input: {
   service_date: string;
   service_name: string;
   fn: ScheduleFunction;
-  cell: CellOption;
+  cell: CellOption; // id 0 = todas as células
   created_by: string;
 }): Promise<{ schedule: CellSchedule; sent: number; total: number }> {
   const supabase = getSupabase();
   if (!supabase) throw new Error('Supabase não configurado');
   const { data, error } = await supabase
-    .from('cell_schedules')
+    .from('cell_service_schedules')
     .upsert(
       {
         service_date: input.service_date,
@@ -279,5 +279,5 @@ export async function saveCellScheduleAndNotify(input: {
 export async function deleteCellSchedule(id: string): Promise<void> {
   const supabase = getSupabase();
   if (!supabase) return;
-  await supabase.from('cell_schedules').delete().eq('id', id);
+  await supabase.from('cell_service_schedules').delete().eq('id', id);
 }

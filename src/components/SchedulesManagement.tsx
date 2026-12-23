@@ -78,7 +78,7 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
       const next: typeof cellRows = {};
       for (const fn of CELL_FUNCTIONS) {
         const s = saved.find((x) => x.function_key === fn.key) || null;
-        next[fn.key] = { cellId: s ? String(s.cell_id) : '', saved: s, saving: false, message: null, error: null };
+        next[fn.key] = { cellId: s ? (s.cell_id === 0 ? 'all' : String(s.cell_id)) : '', saved: s, saving: false, message: null, error: null };
       }
       setCellRows(next);
     });
@@ -87,7 +87,9 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
 
   const handleSaveCell = async (fn: ScheduleFunction) => {
     const row = cellRows[fn.key];
-    const cell = cellOptions.find((c) => String(c.id) === row?.cellId);
+    const cell = row?.cellId === 'all'
+      ? { id: 0, name: 'Todas as células', category: null }
+      : cellOptions.find((c) => String(c.id) === row?.cellId);
     if (!cell) return;
     setCellRows((prev) => ({ ...prev, [fn.key]: { ...prev[fn.key], saving: true, message: null, error: null } }));
     try {
@@ -96,7 +98,7 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
       });
       setCellRows((prev) => ({
         ...prev,
-        [fn.key]: { ...prev[fn.key], saving: false, saved: schedule, message: `Escala salva! E-mail enviado para ${sent} de ${total} membros da Célula ${cell.name}.` },
+        [fn.key]: { ...prev[fn.key], saving: false, saved: schedule, message: `Escala salva! E-mail enviado para ${sent} de ${total} pessoas (${cell.name}).` },
       }));
     } catch (err) {
       setCellRows((prev) => ({
@@ -460,6 +462,7 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
                 className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-500/60"
               >
                 <option value="">Selecionar a célula…</option>
+                <option value="all">Todas as células</option>
                 {cellOptions.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}{c.category ? ` — ${c.category === 'Adultos' ? 'Rede Ekballo' : c.category}` : ''}
