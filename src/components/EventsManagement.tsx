@@ -73,13 +73,13 @@ export const EventsManagement: React.FC = () => {
         <div className="bg-zinc-900/90 border border-zinc-800 p-4 rounded-2xl space-y-1">
           <span className="text-xs text-zinc-400 font-semibold">Com Banners / Imagem</span>
           <div className="text-2xl font-black text-purple-400">
-            {events.filter((e) => e.image || e.thumbnail).length}
+            {loading ? '—' : events.filter((e) => e.image || e.thumbnail).length}
           </div>
           <p className="text-[10px] text-zinc-500">Prontos para exibição no blog</p>
         </div>
         <div className="bg-zinc-900/90 border border-zinc-800 p-4 rounded-2xl space-y-1 col-span-2 sm:col-span-1">
           <span className="text-xs text-zinc-400 font-semibold">Status de Publicação</span>
-          <div className="text-2xl font-black text-emerald-400">100% Ativo</div>
+          <div className="text-2xl font-black text-emerald-400">{loading ? '—' : '100% Ativo'}</div>
           <p className="text-[10px] text-zinc-500">Exibição no site oficial</p>
         </div>
       </div>
