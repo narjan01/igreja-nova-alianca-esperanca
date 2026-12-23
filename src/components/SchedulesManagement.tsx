@@ -10,6 +10,7 @@ import {
   getSchedules,
   saveScheduleAndNotify,
   deleteSchedule,
+  renameService,
 } from '../lib/schedulesService';
 
 /** Nome do culto de domingo conforme a semana do mês. */
@@ -55,6 +56,7 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
   const [searchTerm, setSearchTerm] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, MemberOption[]>>({});
   const [newFunction, setNewFunction] = useState('');
+  const [nameNotice, setNameNotice] = useState<string | null>(null);
 
   const dateObj = useMemo(() => new Date(`${serviceDate}T12:00:00`), [serviceDate]);
   const isSunday = dateObj.getDay() === 0;
@@ -63,8 +65,12 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const saved = await getSchedules(serviceDate, serviceName);
+      const saved = await getSchedules(serviceDate);
       if (cancelled) return;
+      // Restaura o nome do culto salvo nas escalas da data
+      const savedName = saved[0]?.service_name;
+      const automatic = isSunday ? sundayServiceName(dateObj) : 'Culto';
+      setCustomName(savedName && savedName !== automatic ? savedName : '');
       const byKey = new Map(saved.map((s) => [s.function_key, s]));
       const base: RowState[] = SUNDAY_FUNCTIONS.map((fn) => {
         const s = byKey.get(fn.key) || null;
@@ -98,7 +104,7 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
     return () => {
       cancelled = true;
     };
-  }, [serviceDate, serviceName]);
+  }, [serviceDate]);
 
   const updateRow = (key: string, patch: Partial<RowState>) =>
     setRows((prev) => prev.map((r) => (r.fn.key === key ? { ...r, ...patch } : r)));
@@ -226,6 +232,26 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
             className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-500/60"
           />
         </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await renameService(serviceDate, serviceName);
+              setNameNotice(`Nome do culto salvo: ${serviceName}. Ele fica gravado nas escalas desta data.`);
+            } catch (err) {
+              setNameNotice(err instanceof Error ? err.message : 'Erro ao salvar o nome do culto.');
+            }
+          }}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold transition"
+        >
+          <Save className="w-4 h-4 text-amber-400" /> Salvar nome do culto
+        </button>
+        <span className="text-[11px] text-zinc-500">
+          Sem digitar nada, vale o nome automático do domingo. Ao salvar uma função, o nome atual também fica gravado nela.
+        </span>
+        {nameNotice && <span className="text-[11px] font-semibold text-emerald-400">{nameNotice}</span>}
       </div>
 
       <div className="space-y-4">

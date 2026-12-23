@@ -72,16 +72,26 @@ export async function searchMembers(term: string): Promise<MemberOption[]> {
   return data as MemberOption[];
 }
 
-export async function getSchedules(serviceDate: string, serviceName: string): Promise<ServiceSchedule[]> {
+export async function getSchedules(serviceDate: string): Promise<ServiceSchedule[]> {
   const supabase = getSupabase();
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('service_schedules')
     .select('*')
-    .eq('service_date', serviceDate)
-    .eq('service_name', serviceName);
+    .eq('service_date', serviceDate);
   if (error || !data) return [];
   return data as ServiceSchedule[];
+}
+
+/** Renomeia o culto em todas as escalas já salvas daquela data. */
+export async function renameService(serviceDate: string, serviceName: string): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase não configurado');
+  const { error } = await supabase
+    .from('service_schedules')
+    .update({ service_name: serviceName })
+    .eq('service_date', serviceDate);
+  if (error) throw new Error(error.message);
 }
 
 export interface SaveScheduleInput {
