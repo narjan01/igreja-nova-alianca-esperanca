@@ -49,6 +49,8 @@ export interface KidsCheckin {
   checked_out_at: string | null;
   checked_out_by: string | null;
   picked_up_by: string | null;
+  behavior_score: number | null;
+  checkout_notes: string | null;
   notes: string | null;
 }
 

@@ -16,3 +16,13 @@ alter table public.kids_checkins add column if not exists behavior_score int
 alter table public.kids_checkins add column if not exists checkout_notes text;
 
 notify pgrst, 'reload schema';
+
+-- Responsável enxerga os check-ins das próprias crianças (está na salinha / quando foi liberado)
+drop policy if exists kids_checkins_select_guardian on public.kids_checkins;
+create policy kids_checkins_select_guardian on public.kids_checkins
+  for select to authenticated
+  using (exists (
+    select 1 from public.kids_guardians g
+    where g.child_id = kids_checkins.child_id
+      and lower(g.email) = public.current_app_email()
+  ));

@@ -161,7 +161,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
           </p>
         </div>
         <div className="flex gap-1.5 flex-wrap">
-          {(isTeam ? (['checkin', 'criancas', 'turmas', 'escala'] as const) : (['criancas', 'turmas'] as const)).map((t) => (
+          {(isTeam ? (['checkin', 'criancas', 'turmas', 'escala'] as const) : (['criancas'] as const)).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -169,7 +169,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                 tab === t ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              {t === 'checkin' ? 'Check-in de hoje' : t === 'criancas' ? 'Crianças' : t === 'turmas' ? 'Turmas' : 'Escala'}
+              {t === 'checkin' ? 'Check-in de hoje' : t === 'criancas' ? (isTeam ? 'Crianças' : 'Meus filhos') : t === 'turmas' ? 'Turmas' : 'Escala'}
             </button>
           ))}
         </div>
@@ -515,6 +515,26 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                       </p>
                       {allergyLine(child)}
                       {child.notes && <p className="text-[11px] text-zinc-400">{child.notes}</p>}
+                      {(() => {
+                        const mine = data.checkins
+                          .filter((c) => c.child_id === child.id)
+                          .sort((a, b) => +new Date(b.checked_in_at) - +new Date(a.checked_in_at))[0];
+                        if (!mine) return null;
+                        const fmt = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                        const emojis = ['😢', '😕', '😐', '🙂', '😄', '🤩'];
+                        return mine.checked_out_at ? (
+                          <p className="text-[11px] font-semibold text-zinc-300 mt-1">
+                            ✅ Liberado(a) da salinha em {fmt(mine.checked_out_at)}
+                            {mine.picked_up_by ? ` · retirado(a) por ${mine.picked_up_by}` : ''}
+                            {mine.behavior_score != null ? ` · comportamento ${emojis[mine.behavior_score]} ${mine.behavior_score}/5` : ''}
+                          </p>
+                        ) : (
+                          <p className="text-[11px] font-semibold text-emerald-300 mt-1">
+                            🟢 Na salinha desde {fmt(mine.checked_in_at)}
+                            {cls ? ` · turma ${cls.name}` : ''}
+                          </p>
+                        );
+                      })()}
                       <div className="mt-1.5 space-y-0.5">
                         {guardians.map((g) => (
                           <p key={g.id} className="text-[11px] text-zinc-400 flex items-center gap-1.5 flex-wrap">
