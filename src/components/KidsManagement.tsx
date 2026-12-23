@@ -1,3 +1,4 @@
+import { SkeletonCards } from './Skeleton';
 import React, { useEffect, useState } from 'react';
 import { AuthUser } from '../types';
 import {
@@ -110,7 +111,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
     return true;
   };
 
-  if (!data) return <p className="text-zinc-400 text-sm py-10 text-center">Carregando Kids…</p>;
+  if (!data) return <SkeletonCards label="Carregando o Kids…" />;
 
   const childById = new Map(data.children.map((c) => [c.id, c]));
   const classById = new Map(data.classes.map((c) => [c.id, c]));

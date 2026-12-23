@@ -177,13 +177,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* BARRA PRINCIPAL DE MÓDULOS (CONTROLADA POR NÍVEL DE ACESSO)              */}
         {/* ========================================================================= */}
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <nav aria-label="Áreas do painel" className="flex gap-1.5 sm:gap-2 border-t border-zinc-800/80 py-2.5 overflow-x-auto scrollbar-none snap-x -mx-4 px-4 sm:mx-0 sm:px-0">
+          <nav aria-label="Áreas do painel" className="flex gap-1.5 lg:gap-1 border-t border-zinc-800/80 py-2.5 overflow-x-auto scrollbar-none snap-x -mx-4 px-4 sm:mx-0 sm:px-0">
             
             {/* MÓDULO 1: CONTROLE DA IGREJA (Admin & Pastores) */}
             {true && (
               <button
                 onClick={() => setActiveModule('minha-area')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2.5 xl:px-3.5 min-h-11 rounded-xl text-sm lg:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'minha-area'
                     ? 'bg-sky-600 text-white shadow-md shadow-sky-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'

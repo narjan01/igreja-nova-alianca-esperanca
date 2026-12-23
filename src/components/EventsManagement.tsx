@@ -1,3 +1,4 @@
+import { SkeletonCards } from './Skeleton';
 import React, { useState, useEffect } from 'react';
 import { ChurchEvent } from '../types';
 import { ChurchDataService } from '../lib/churchDataService';
@@ -42,7 +43,7 @@ export const EventsManagement: React.FC = () => {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold border border-purple-500/30">
             <Calendar className="w-3.5 h-3.5" />
-            <span>inChurch Scheduling & Event Feed</span>
+            <span>Agenda sincronizada com a inChurch</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
             Programação, Cultos & Eventos
@@ -66,7 +67,7 @@ export const EventsManagement: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         <div className="bg-zinc-900/90 border border-zinc-800 p-4 rounded-2xl space-y-1">
           <span className="text-xs text-zinc-400 font-semibold">Total de Eventos</span>
-          <div className="text-2xl font-black text-white">{events.length}</div>
+          <div className="text-2xl font-black text-white">{loading ? '—' : events.length}</div>
           <p className="text-[10px] text-zinc-500">Cadastrados na inChurch</p>
         </div>
         <div className="bg-zinc-900/90 border border-zinc-800 p-4 rounded-2xl space-y-1">
@@ -99,10 +100,7 @@ export const EventsManagement: React.FC = () => {
 
       {/* Grid de Eventos */}
       {loading ? (
-        <div className="py-20 text-center space-y-3">
-          <RefreshCw className="w-8 h-8 text-purple-400 animate-spin mx-auto" />
-          <p className="text-xs text-zinc-400">Carregando eventos do Supabase...</p>
-        </div>
+        <SkeletonCards label="Carregando cultos e eventos…" />
       ) : filteredEvents.length === 0 ? (
         <div className="py-16 text-center bg-zinc-900/40 rounded-3xl border border-zinc-800 space-y-2">
           <Calendar className="w-10 h-10 text-zinc-600 mx-auto" />
