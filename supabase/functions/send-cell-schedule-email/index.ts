@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
 
     const { cell_schedule_id } = await req.json();
     const { data: schedule, error } = await supabase
-      .from('cell_schedules').select('*').eq('id', cell_schedule_id).maybeSingle();
+      .from('cell_service_schedules').select('*').eq('id', cell_schedule_id).maybeSingle();
     if (error || !schedule) {
       return Response.json({ error: 'Escala da célula não encontrada' }, { status: 404, headers: cors });
     }
@@ -226,7 +226,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    await supabase.from('cell_schedules').update({
+    await supabase.from('cell_service_schedules').update({
       email_status: sent > 0 ? 'enviado' : 'falhou',
       email_sent_at: new Date().toISOString(),
       recipients_count: sent,
