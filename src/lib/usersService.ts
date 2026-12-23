@@ -63,3 +63,6 @@ export const updateManagedUser = (
 
 export const deleteManagedUser = (id: string) =>
   callManageUsers({ action: 'delete', id });
+
+export const setManagedUserPassword = (id: string, password: string) =>
+  callManageUsers({ action: 'set_password', id, password });

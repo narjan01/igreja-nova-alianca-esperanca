@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ShieldCheck, Search, UserPlus, Trash2, Mail, Music, RefreshCw, CheckCircle2, Clock, Wallet,
+  ShieldCheck, Search, UserPlus, Trash2, Mail, Music, RefreshCw, CheckCircle2, Clock, Wallet, KeyRound,
 } from 'lucide-react';
 import { AuthUser } from '../types';
 import {
   ManagedUser, ManagedRole, ROLE_OPTIONS,
   listManagedUsers, inviteManagedUser, resendInvite,
-  updateManagedUser, deleteManagedUser,
+  updateManagedUser, deleteManagedUser, setManagedUserPassword,
 } from '../lib/usersService';
 import { searchMembers, MemberOption } from '../lib/schedulesService';
 
@@ -273,6 +273,22 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
                         Reenviar convite
                       </button>
                     )}
+                    <button
+                      disabled={busyId === user.id}
+                      onClick={() => {
+                        const password = window.prompt(
+                          `Nova senha para ${user.name || user.email} (mínimo 8 caracteres).\nA pessoa passa a entrar com essa senha imediatamente.`,
+                        );
+                        if (password === null) return;
+                        if (password.length < 8) { setError('A senha precisa ter pelo menos 8 caracteres.'); return; }
+                        act(user.id, () => setManagedUserPassword(user.id, password),
+                          `Senha de ${user.name || user.email} alterada.`);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold disabled:opacity-50 inline-flex items-center gap-1"
+                      title="Alterar senha"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" /> Senha
+                    </button>
                     {user.email !== currentUser.email && (
                       <button
                         disabled={busyId === user.id}
