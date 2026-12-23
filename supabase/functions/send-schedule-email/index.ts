@@ -1,7 +1,9 @@
 // Edge Function: e-mail personalizado de escala.
 // Chamada pelo painel (usuário logado admin/pastor) ao salvar uma escala.
-// Envia via Resend (segredo RESEND_API_KEY nas Edge Functions do Supabase).
+// Envia via SMTP da Umbler (segredos SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS
+// nas Edge Functions do Supabase, caixa contato@novaliancaesperancajp.com.br).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -63,10 +65,13 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Pessoa escalada sem e-mail cadastrado' }, { status: 400, headers: cors });
     }
 
-    const resendKey = Deno.env.get('RESEND_API_KEY');
-    if (!resendKey) {
+    const smtpHost = Deno.env.get('SMTP_HOST');
+    const smtpUser = Deno.env.get('SMTP_USER');
+    const smtpPass = Deno.env.get('SMTP_PASS');
+    const smtpPort = Number(Deno.env.get('SMTP_PORT') ?? '465');
+    if (!smtpHost || !smtpUser || !smtpPass) {
       return Response.json(
-        { error: 'RESEND_API_KEY não configurada nas Edge Functions' },
+        { error: 'SMTP da Umbler não configurado nas Edge Functions (SMTP_HOST/SMTP_USER/SMTP_PASS)' },
         { status: 500, headers: cors },
       );
     }
@@ -107,26 +112,28 @@ Deno.serve(async (req) => {
   </div>
 </body></html>`;
 
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: 'Nova Aliança Esperança <contato@novaliancaesperancajp.com.br>',
-        to: [schedule.person_email],
+    try {
+      const client = new SMTPClient({
+        connection: {
+          hostname: smtpHost,
+          port: smtpPort,
+          tls: smtpPort === 465,
+          auth: { username: smtpUser, password: smtpPass },
+        },
+      });
+      await client.send({
+        from: `Nova Aliança Esperança <${smtpUser}>`,
+        to: schedule.person_email,
         subject: `Você foi escalado(a): ${schedule.function_label} — ${schedule.service_name}`,
         html,
-      }),
-    });
-    const result = await res.json().catch(() => ({}));
-    if (!res.ok) {
+      });
+      await client.close();
+    } catch (sendErr) {
       await supabase.from('service_schedules')
         .update({ email_status: 'falhou', updated_at: new Date().toISOString() })
         .eq('id', schedule.id);
       return Response.json(
-        { error: `Resend recusou o envio (${res.status})`, detail: result?.message ?? null },
+        { error: `SMTP recusou o envio: ${sendErr instanceof Error ? sendErr.message : String(sendErr)}` },
         { status: 502, headers: cors },
       );
     }
@@ -139,7 +146,7 @@ Deno.serve(async (req) => {
       })
       .eq('id', schedule.id);
 
-    return Response.json({ ok: true, id: result?.id ?? null }, { headers: cors });
+    return Response.json({ ok: true }, { headers: cors });
   } catch (err) {
     return Response.json({ error: String(err) }, { status: 500, headers: cors });
   }
