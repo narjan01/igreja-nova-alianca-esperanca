@@ -53,12 +53,14 @@ def fetch_all(resource):
         with urllib.request.urlopen(req, timeout=60) as resp:
             data = json.loads(resp.read().decode())
         if isinstance(data, dict) and "results" in data:
+            print(f"{resource}: count={data.get('count')} results={len(data['results'])}")
             results.extend(data["results"])
             url = data.get("next")
         elif isinstance(data, list):
             results.extend(data)
             url = None
         else:
+            print(f"{resource}: formato inesperado {type(data).__name__} chaves={list(data)[:8] if isinstance(data, dict) else '-'}")
             break
     return results
 
