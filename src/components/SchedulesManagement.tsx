@@ -11,6 +11,13 @@ import {
   saveScheduleAndNotify,
   deleteSchedule,
   renameService,
+  CELL_FUNCTIONS,
+  CellOption,
+  CellSchedule,
+  getCellOptions,
+  getCellSchedules,
+  saveCellScheduleAndNotify,
+  deleteCellSchedule,
 } from '../lib/schedulesService';
 
 /** Nome do culto de domingo conforme a semana do mês. */
@@ -57,6 +64,53 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
   const [results, setResults] = useState<Record<string, MemberOption[]>>({});
   const [newFunction, setNewFunction] = useState('');
   const [nameNotice, setNameNotice] = useState<string | null>(null);
+  const [cellOptions, setCellOptions] = useState<CellOption[]>([]);
+  const [cellRows, setCellRows] = useState<Record<string, { cellId: string; saved: CellSchedule | null; saving: boolean; message: string | null; error: string | null }>>({});
+
+  useEffect(() => {
+    getCellOptions().then(setCellOptions);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCellSchedules(serviceDate).then((saved) => {
+      if (cancelled) return;
+      const next: typeof cellRows = {};
+      for (const fn of CELL_FUNCTIONS) {
+        const s = saved.find((x) => x.function_key === fn.key) || null;
+        next[fn.key] = { cellId: s ? String(s.cell_id) : '', saved: s, saving: false, message: null, error: null };
+      }
+      setCellRows(next);
+    });
+    return () => { cancelled = true; };
+  }, [serviceDate]);
+
+  const handleSaveCell = async (fn: ScheduleFunction) => {
+    const row = cellRows[fn.key];
+    const cell = cellOptions.find((c) => String(c.id) === row?.cellId);
+    if (!cell) return;
+    setCellRows((prev) => ({ ...prev, [fn.key]: { ...prev[fn.key], saving: true, message: null, error: null } }));
+    try {
+      const { schedule, sent, total } = await saveCellScheduleAndNotify({
+        service_date: serviceDate, service_name: serviceName, fn, cell, created_by: currentUser.email,
+      });
+      setCellRows((prev) => ({
+        ...prev,
+        [fn.key]: { ...prev[fn.key], saving: false, saved: schedule, message: `Escala salva! E-mail enviado para ${sent} de ${total} membros da Célula ${cell.name}.` },
+      }));
+    } catch (err) {
+      setCellRows((prev) => ({
+        ...prev,
+        [fn.key]: { ...prev[fn.key], saving: false, error: err instanceof Error ? err.message : 'Erro ao salvar a escala da célula.' },
+      }));
+    }
+  };
+
+  const handleRemoveCell = async (fn: ScheduleFunction) => {
+    const row = cellRows[fn.key];
+    if (row?.saved) await deleteCellSchedule(row.saved.id);
+    setCellRows((prev) => ({ ...prev, [fn.key]: { cellId: '', saved: null, saving: false, message: null, error: null } }));
+  };
 
   const dateObj = useMemo(() => new Date(`${serviceDate}T12:00:00`), [serviceDate]);
   const isSunday = dateObj.getDay() === 0;
@@ -371,6 +425,74 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
         >
           <Plus className="w-4 h-4" /> Adicionar função
         </button>
+      </div>
+
+      <div className="space-y-1.5 pt-4 border-t border-zinc-800">
+        <h3 className="text-xl font-black text-white tracking-tight">Escalas das Células</h3>
+        <p className="text-sm text-zinc-400">
+          Para a mesma data e culto acima, escolha a célula de cada frente. Ao salvar, todos os
+          membros da célula com e-mail na base recebem a mensagem personalizada em lote.
+        </p>
+      </div>
+
+      <div className="space-y-4">
+        {CELL_FUNCTIONS.map((fn) => {
+          const row = cellRows[fn.key] || { cellId: '', saved: null, saving: false, message: null, error: null };
+          return (
+            <div key={fn.key} className="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h4 className="text-base font-black text-white">{fn.label}</h4>
+                {row.saved && (
+                  <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold rounded-full px-2.5 py-1 border ${
+                    row.saved.email_status === 'enviado'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                  }`}>
+                    {row.saved.email_status === 'enviado'
+                      ? `E-mail enviado${row.saved.recipients_count ? ` (${row.saved.recipients_count} membros)` : ''}`
+                      : 'E-mail pendente'}
+                  </span>
+                )}
+              </div>
+              <select
+                value={row.cellId}
+                onChange={(e) => setCellRows((prev) => ({ ...prev, [fn.key]: { ...row, cellId: e.target.value, message: null, error: null } }))}
+                className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-500/60"
+              >
+                <option value="">Selecionar a célula…</option>
+                {cellOptions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}{c.category ? ` — ${c.category === 'Adultos' ? 'Rede Ekballo' : c.category}` : ''}
+                  </option>
+                ))}
+              </select>
+              <details className="text-xs text-zinc-400">
+                <summary className="cursor-pointer font-semibold text-zinc-300">Instruções que vão no e-mail</summary>
+                <p className="whitespace-pre-line leading-relaxed pt-2">{fn.instructions}</p>
+              </details>
+              {row.message && <p className="text-xs font-semibold text-emerald-400">{row.message}</p>}
+              {row.error && <p className="text-xs font-semibold text-red-400">{row.error}</p>}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => handleSaveCell(fn)}
+                  disabled={row.saving || !row.cellId}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-zinc-950 text-sm font-black px-4 py-2.5 transition cursor-pointer"
+                >
+                  {row.saving ? <Mail className="w-4 h-4 animate-pulse" /> : <Save className="w-4 h-4" />}
+                  {row.saving ? 'Salvando e enviando…' : 'Salvar e enviar para a célula'}
+                </button>
+                {row.saved && (
+                  <button
+                    onClick={() => handleRemoveCell(fn)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-semibold px-4 py-2.5 transition cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" /> Remover
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
