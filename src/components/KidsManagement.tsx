@@ -75,6 +75,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
     description: string;
   } | null>(null);
   const [personResults, setPersonResults] = useState<MemberOption[]>([]);
+  const [guardianResults, setGuardianResults] = useState<MemberOption[]>([]);
   const [scheduleForm, setScheduleForm] = useState<{
     service_date: string;
     service_name: string;
@@ -542,12 +543,38 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                 Responsável de {childById.get(guardianForm.child_id || '')?.full_name || 'criança'}
               </p>
               <div className="grid sm:grid-cols-2 gap-3">
-                <input
-                  className={inputCls}
-                  placeholder="Nome do responsável *"
-                  value={guardianForm.name || ''}
-                  onChange={(e) => setGuardianForm({ ...guardianForm, name: e.target.value })}
-                />
+                <div className="relative">
+                  <input
+                    className={inputCls}
+                    placeholder="Buscar responsável na base pelo nome *"
+                    value={guardianForm.name || ''}
+                    onChange={async (e) => {
+                      const v = e.target.value;
+                      setGuardianForm({ ...guardianForm, name: v });
+                      setGuardianResults(v.trim().length >= 2 ? await searchMembers(v) : []);
+                    }}
+                  />
+                  {guardianResults.length > 0 && (
+                    <div className="absolute z-20 mt-1 w-full rounded-xl bg-zinc-900 border border-zinc-700 shadow-xl overflow-hidden">
+                      {guardianResults.map((m) => (
+                        <button key={m.id} type="button"
+                          className="w-full text-left px-3.5 py-2.5 hover:bg-zinc-800 transition"
+                          onClick={() => {
+                            setGuardianForm({
+                              ...guardianForm,
+                              name: m.full_name,
+                              email: m.email || guardianForm.email,
+                              phone: m.phone || guardianForm.phone,
+                            });
+                            setGuardianResults([]);
+                          }}>
+                          <span className="block text-sm font-semibold text-zinc-100">{m.full_name}</span>
+                          <span className="block text-[11px] text-zinc-500">{[m.email, m.phone].filter(Boolean).join(' · ')}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <input
                   className={inputCls}
                   placeholder="Parentesco (mãe, pai, avó…)"

@@ -56,6 +56,7 @@ export interface MemberOption {
   id: number;
   full_name: string;
   email: string | null;
+  phone?: string | null;
 }
 
 /** Busca pessoas na base de membros (nome), para o seletor da escala. */
@@ -64,12 +65,17 @@ export async function searchMembers(term: string): Promise<MemberOption[]> {
   if (!supabase || term.trim().length < 2) return [];
   const { data, error } = await supabase
     .from('members')
-    .select('id, full_name, email')
+    .select('id, full_name, email, mobile_phone, phone')
     .ilike('full_name', `%${term.trim()}%`)
     .order('full_name', { ascending: true })
     .limit(12);
   if (error || !data) return [];
-  return data as MemberOption[];
+  return (data as Record<string, unknown>[]).map((m) => ({
+    id: m.id as number,
+    full_name: String(m.full_name || ''),
+    email: (m.email as string) || null,
+    phone: (m.mobile_phone as string) || (m.phone as string) || null,
+  }));
 }
 
 export async function getSchedules(serviceDate: string): Promise<ServiceSchedule[]> {
