@@ -9,6 +9,8 @@ export interface MyCell {
   meeting_time: string | null;
   leaders: { name: string }[];
   roster: { display_name: string; role: string }[];
+  isLeader: boolean;
+  weekdays: string[];
 }
 
 export async function getMyCells(email: string): Promise<MyCell[]> {
@@ -16,15 +18,24 @@ export async function getMyCells(email: string): Promise<MyCell[]> {
   if (!supabase) return [];
   const { data: memberRows } = await supabase.from('members').select('id').ilike('email', email);
   const memberIds = (memberRows || []).map((m: { id: number }) => m.id);
-  if (memberIds.length === 0) return [];
-  const { data: myRoster } = await supabase
-    .from('cell_roster').select('cell_id').in('member_id', memberIds);
-  const cellIds = [...new Set((myRoster || []).map((r: { cell_id: number }) => r.cell_id))];
+  const { data: myRoster } = memberIds.length
+    ? await supabase.from('cell_roster').select('cell_id').in('member_id', memberIds)
+    : { data: [] as { cell_id: number }[] };
+  const rosterCellIds = new Set((myRoster || []).map((r: { cell_id: number }) => r.cell_id));
+  // Células visíveis para mim (RLS): lideradas/supervisionadas + a minha da lista.
+  // Filtramos pelo meu e-mail na liderança para o admin não ver todas aqui.
+  const { data: visibleCells } = await supabase.from('cells').select('*');
+  const emailLc = email.toLowerCase();
+  const hasMe = (people: unknown) =>
+    Array.isArray(people) && (people as { email?: string }[]).some((x) => (x?.email || '').toLowerCase() === emailLc);
+  const myCells = (visibleCells || []).filter(
+    (c: Record<string, unknown>) => rosterCellIds.has(c.id as number) || hasMe(c.leaders) || hasMe(c.supervisors),
+  );
+  const cellIds = myCells.map((c: Record<string, unknown>) => c.id as number);
   if (cellIds.length === 0) return [];
-  const [{ data: cells }, { data: roster }] = await Promise.all([
-    supabase.from('cells').select('*').in('id', cellIds),
-    supabase.from('cell_roster').select('cell_id, display_name, role').in('cell_id', cellIds).order('display_name'),
-  ]);
+  const { data: roster } = await supabase
+    .from('cell_roster').select('cell_id, display_name, role').in('cell_id', cellIds).order('display_name');
+  const cells = myCells;
   return (cells || []).map((c: Record<string, unknown>) => ({
     id: c.id as number,
     name: String(c.name || 'Célula'),
@@ -38,6 +49,10 @@ export async function getMyCells(email: string): Promise<MyCell[]> {
     roster: (roster || [])
       .filter((r: { cell_id: number }) => r.cell_id === c.id)
       .map((r: { display_name: string; role: string }) => ({ display_name: r.display_name, role: r.role })),
+    isLeader: Array.isArray(c.leaders)
+      ? (c.leaders as { email?: string }[]).some((l) => (l?.email || '').toLowerCase() === emailLc)
+      : false,
+    weekdays: Array.isArray(c.weekdays) ? (c.weekdays as string[]) : [],
   }));
 }
 
@@ -116,4 +131,52 @@ export async function getMyTrailsSummary(email: string): Promise<{ trailName: st
     out.push({ trailName: trail?.name || 'Trilha', done: progress?.length || 0, total: count || 0 });
   }
   return out;
+}
+
+export interface CellReport {
+  id: string;
+  cell_id: number;
+  report_date: string;
+  present_names: string[];
+  visitors_count: number;
+  visitors_names: string | null;
+  amount: number | null;
+  notes: string | null;
+  created_by: string | null;
+}
+
+export async function getCellReports(cellId: number): Promise<CellReport[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from('cell_reports').select('*').eq('cell_id', cellId).order('report_date', { ascending: false });
+  return (data as CellReport[]) || [];
+}
+
+export async function saveCellReport(input: {
+  cellId: number;
+  reportDate: string;
+  presentNames: string[];
+  visitorsCount: number;
+  visitorsNames: string | null;
+  amount: number | null;
+  notes: string | null;
+  createdBy: string;
+}): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase não configurado');
+  const { error } = await supabase.from('cell_reports').upsert(
+    {
+      cell_id: input.cellId,
+      report_date: input.reportDate,
+      present_names: input.presentNames,
+      visitors_count: input.visitorsCount,
+      visitors_names: input.visitorsNames,
+      amount: input.amount,
+      notes: input.notes,
+      created_by: input.createdBy,
+    },
+    { onConflict: 'cell_id,report_date' },
+  );
+  if (error) throw new Error(error.message);
 }

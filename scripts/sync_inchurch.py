@@ -279,11 +279,95 @@ def sync_members():
     else:
         record_sync_status("members", len(all_members), ok=False, message="; ".join(ERRORS))
 
+def _supabase_get(path):
+    req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/{path}", headers=supabase_headers)
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return json.loads(resp.read().decode('utf-8'))
+
+def sync_cell_memberships():
+    """Participantes de cada célula vindos da inChurch -> cell_roster.
+
+    A lista manual antiga vira conferência: para células da inChurch, a
+    lista é reconstruída a cada sync (quem entrou aparece, quem saiu some).
+    Células locais (raw_data nulo) não são tocadas. Se o endpoint falhar
+    numa célula, a lista atual dela é preservada.
+    """
+    print("\n--- Sincronizando participantes das células (inChurch) ---")
+    try:
+        cells = _supabase_get("cells?select=id,name,leaders&raw_data=not.is.null&limit=1000")
+        members = _supabase_get("members?select=id,full_name&limit=5000")
+    except Exception as e:
+        ERRORS.append(f"cell_memberships base: {e}")
+        print(f"❌ Não consegui ler células/membros do Supabase: {e}")
+        return
+    name_by_id = {m["id"]: m.get("full_name") for m in members}
+    total = 0
+    ok_cells = 0
+    for cell in cells:
+        cell_id = cell["id"]
+        url = f"https://api.inchurch.com.br/public/v1/cell/{cell_id}/memberships/?limit=1000"
+        rows = []
+        try:
+            while url:
+                req = urllib.request.Request(url, headers=inchurch_headers)
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    data = json.loads(resp.read().decode('utf-8'))
+                results = data.get("results", []) if isinstance(data, dict) else data
+                rows.extend(results)
+                url = data.get("next") if isinstance(data, dict) else None
+        except urllib.error.HTTPError as e:
+            ERRORS.append(f"cell_memberships {cell_id}: HTTP {e.code}")
+            print(f"⚠️ {cell.get('name')}: memberships HTTP {e.code}; lista atual preservada.")
+            continue
+        leader_names = {(l.get("name") or "").strip().lower() for l in (cell.get("leaders") or [])}
+        roster = []
+        seen = set()
+        for r in rows:
+            person = r.get("person") if isinstance(r, dict) else None
+            if isinstance(person, dict):
+                pid = person.get("id")
+                pname = person.get("name") or person.get("full_name")
+            else:
+                pid = r.get("person") or r.get("person_id") or r.get("member_id") or r.get("id")
+                pname = r.get("name") or r.get("full_name")
+            if pid in seen:
+                continue
+            seen.add(pid)
+            display = pname or name_by_id.get(pid)
+            if not display:
+                continue
+            roster.append({
+                "cell_id": cell_id,
+                "member_id": pid if pid in name_by_id else None,
+                "display_name": display,
+                "role": "leader" if display.strip().lower() in leader_names else "member",
+            })
+        # Liderança entra na lista mesmo se não for "participante" na inChurch
+        for l in (cell.get("leaders") or []):
+            lname = (l.get("name") or "").strip()
+            if lname and lname.lower() not in {x["display_name"].strip().lower() for x in roster}:
+                roster.append({"cell_id": cell_id, "member_id": None, "display_name": lname, "role": "leader"})
+        try:
+            _supabase_request("DELETE", f"cell_roster?cell_id=eq.{cell_id}")
+            if roster:
+                _supabase_request("POST", "cell_roster", roster)
+            total += len(roster)
+            ok_cells += 1
+            print(f"✅ {cell.get('name')}: {len(roster)} na lista ({len(rows)} participantes na inChurch).")
+        except urllib.error.HTTPError as e:
+            ERRORS.append(f"cell_roster {cell_id}: HTTP {e.code}")
+            print(f"❌ {cell.get('name')}: gravar lista HTTP {e.code} - {e.read().decode('utf-8')}")
+    record_sync_status("cell_memberships", total, ok=ok_cells == len(cells),
+                       message=f"{ok_cells}/{len(cells)} células")
+    print(f"Participantes sincronizados: {total} em {ok_cells}/{len(cells)} células.")
+
+
 if __name__ == "__main__":
     print("Iniciando sincronização completa inChurch -> Supabase...")
     sync_events()
     sync_cells()
     sync_members()
+    sync_cell_memberships()
     if ERRORS:
         print("\n❌ Sincronização terminou com erros: " + "; ".join(ERRORS))
         sys.exit(1)
