@@ -197,7 +197,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessIgreja && (
               <button
                 onClick={() => setActiveModule('igreja')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'igreja'
                     ? 'bg-blue-600 text-white shadow-md shadow-blue-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -212,7 +212,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessRedes && (
               <button
                 onClick={() => setActiveModule('redes')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'redes'
                     ? 'bg-amber-500 text-zinc-950 shadow-md shadow-amber-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -227,7 +227,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessCelulas && (
               <button
                 onClick={() => setActiveModule('celulas')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'celulas'
                     ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -242,7 +242,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessLouvor && (
               <button
                 onClick={() => setActiveModule('louvor')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'louvor'
                     ? 'bg-pink-600 text-white shadow-md shadow-pink-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -257,7 +257,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessTrilhas && (
               <button
                 onClick={() => setActiveModule('trilhas')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'trilhas'
                     ? 'bg-teal-600 text-white shadow-md shadow-teal-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -272,7 +272,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessKids && (
               <button
                 onClick={() => setActiveModule('kids')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'kids'
                     ? 'bg-amber-500 text-zinc-950 shadow-md shadow-amber-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -287,7 +287,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessEscalas && (
               <button
                 onClick={() => setActiveModule('escalas')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'escalas'
                     ? 'bg-amber-600 text-white shadow-md shadow-amber-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -302,7 +302,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessFinanceiro && (
               <button
                 onClick={() => setActiveModule('financeiro')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'financeiro'
                     ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -317,7 +317,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessUsuarios && (
               <button
                 onClick={() => setActiveModule('usuarios')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'usuarios'
                     ? 'bg-purple-600 text-white shadow-md shadow-purple-950/60'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
@@ -332,7 +332,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {canAccessIntegracoes && (
               <button
                 onClick={() => setActiveModule('integracoes')}
-                className={`flex items-center gap-2 py-3 px-4 min-h-11 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
                   activeModule === 'integracoes'
                     ? 'bg-zinc-700 text-white shadow-md'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
