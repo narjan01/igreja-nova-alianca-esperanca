@@ -362,12 +362,30 @@ def sync_cell_memberships():
     print(f"Participantes sincronizados: {total} em {ok_cells}/{len(cells)} células.")
 
 
+def probe_cell_reports():
+    """Sonda (somente leitura) endpoints candidatos de relatórios de célula."""
+    print("\n--- Sonda de relatórios de célula na API inChurch ---")
+    candidates = ["reports", "attendances", "meetings", "frequency", "presences", "cell_reports", "report"]
+    for name in candidates:
+        url = f"https://api.inchurch.com.br/public/v1/cell/57076/{name}/?limit=1"
+        try:
+            req = urllib.request.Request(url, headers=inchurch_headers)
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                body = resp.read().decode('utf-8')[:300]
+                print(f"SONDA {name}: HTTP {resp.status} {body}")
+        except urllib.error.HTTPError as e:
+            print(f"SONDA {name}: HTTP {e.code}")
+        except Exception as e:
+            print(f"SONDA {name}: erro {e}")
+
+
 if __name__ == "__main__":
     print("Iniciando sincronização completa inChurch -> Supabase...")
     sync_events()
     sync_cells()
     sync_members()
     sync_cell_memberships()
+    probe_cell_reports()
     if ERRORS:
         print("\n❌ Sincronização terminou com erros: " + "; ".join(ERRORS))
         sys.exit(1)
