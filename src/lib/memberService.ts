@@ -143,6 +143,9 @@ export interface CellReport {
   amount: number | null;
   notes: string | null;
   created_by: string | null;
+  status?: string;
+  source?: string;
+  present_count?: number | null;
 }
 
 export async function getCellReports(cellId: number): Promise<CellReport[]> {
@@ -162,6 +165,7 @@ export async function saveCellReport(input: {
   amount: number | null;
   notes: string | null;
   createdBy: string;
+  status?: string;
 }): Promise<void> {
   const supabase = getSupabase();
   if (!supabase) throw new Error('Supabase não configurado');
@@ -175,6 +179,9 @@ export async function saveCellReport(input: {
       amount: input.amount,
       notes: input.notes,
       created_by: input.createdBy,
+      status: input.status || 'preenchido',
+      source: 'app',
+      present_count: input.presentNames.length,
     },
     { onConflict: 'cell_id,report_date' },
   );
