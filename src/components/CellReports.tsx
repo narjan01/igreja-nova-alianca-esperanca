@@ -20,6 +20,7 @@ export const CellReports: React.FC<{ cell: MyCell; userEmail: string }> = ({ cel
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reportDate, setReportDate] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = async () => setReports(await getCellReports(cell.id));
@@ -43,7 +44,7 @@ export const CellReports: React.FC<{ cell: MyCell; userEmail: string }> = ({ cel
   const doneCount = cells.filter((d) => d && byDate.has(iso(d))).length;
 
   const openDay = (dateIso: string) => {
-    setSelected(dateIso); setNotice(null);
+    setSelected(dateIso); setReportDate(dateIso); setNotice(null);
     const r = byDate.get(dateIso);
     setPresent(r?.present_names || []);
     setVisitors(String(r?.visitors_count || 0));
@@ -58,7 +59,7 @@ export const CellReports: React.FC<{ cell: MyCell; userEmail: string }> = ({ cel
     try {
       await saveCellReport({
         cellId: cell.id,
-        reportDate: selected,
+        reportDate: reportDate || selected,
         presentNames: present,
         visitorsCount: Math.max(0, parseInt(visitors, 10) || 0),
         visitorsNames: visitorNames.trim() || null,
@@ -92,8 +93,9 @@ export const CellReports: React.FC<{ cell: MyCell; userEmail: string }> = ({ cel
       </div>
 
       <p className="text-xs text-zinc-400">
-        <span className="text-emerald-400 font-bold">● Verde</span> relatório lançado no app
-        {doneCount > 0 ? ` · ${doneCount} neste mês` : ' · nenhum neste mês ainda'}
+        <span className="text-emerald-400 font-bold">● Verde</span> feito ·{' '}
+        <span className="text-red-400 font-bold">● Vermelho</span> pendente no inChurch
+        {doneCount > 0 ? ` · ${doneCount} feito(s) neste mês` : ''}
         {cell.isLeader ? ' · Toque num dia para lançar.' : ''}
       </p>
 
@@ -105,15 +107,17 @@ export const CellReports: React.FC<{ cell: MyCell; userEmail: string }> = ({ cel
           if (!d) return <span key={i} />;
           const dateIso = iso(d);
           const isMeeting = meetingWeekdays.has(d.getDay());
-          const done = byDate.has(dateIso);
-          const pending = false; // sem supor pendência: só relatório lançado aparece
+          const status = (byDate.get(dateIso)?.status || '').toLowerCase();
+          const noMeeting = status === 'sem_reuniao' || status === 'cancelado';
+          const done = byDate.has(dateIso) && !['pendente', 'atrasado', 'cancelado', 'sem_reuniao'].includes(status || 'preenchido');
+          const pending = ['pendente', 'atrasado'].includes((byDate.get(dateIso)?.status || '').toLowerCase());
           const isToday = dateIso === todayIso;
           const clickable = cell.isLeader && dateIso <= todayIso;
           return (
             <button key={i} disabled={!clickable} onClick={() => openDay(dateIso)}
-              title={done ? 'Relatório lançado' : isMeeting ? 'Dia de reunião — toque para lançar' : ''}
+              title={done ? 'Relatório lançado' : pending ? 'Pendente no inChurch' : noMeeting ? 'Não teve reunião' : isMeeting ? 'Dia de reunião — toque para lançar' : ''}
               className={`aspect-square rounded-lg text-xs font-bold flex items-center justify-center transition
-                ${done ? 'bg-emerald-600 text-white' : pending ? 'bg-red-600/80 text-white' : isMeeting ? 'bg-zinc-800 text-zinc-200' : 'text-zinc-600'}
+                ${done ? 'bg-emerald-600 text-white' : pending ? 'bg-red-600/80 text-white' : noMeeting ? 'bg-zinc-800 text-zinc-500 line-through' : isMeeting ? 'bg-zinc-800 text-zinc-200' : 'text-zinc-600'}
                 ${isToday ? 'ring-2 ring-amber-400' : ''} ${selected === dateIso ? 'ring-2 ring-white' : ''}
                 ${clickable ? 'cursor-pointer hover:brightness-125' : 'cursor-default'}`}>
               {d.getDate()}
@@ -162,7 +166,29 @@ export const CellReports: React.FC<{ cell: MyCell; userEmail: string }> = ({ cel
             </label>
           </div>
           {notice && <p className="text-xs font-semibold text-emerald-400">{notice}</p>}
-          <div className="flex gap-2">
+          <label className="text-xs font-bold text-zinc-400 space-y-1 block">Data da reunião (pode alterar se foi em outro dia)
+            <input type="date" value={reportDate} max={todayIso}
+              onChange={(e) => setReportDate(e.target.value)} className={inputCls} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button disabled={busy} onClick={async () => {
+                setBusy(true); setNotice(null);
+                try {
+                  await saveCellReport({
+                    cellId: cell.id, reportDate: reportDate || selected, presentNames: [],
+                    visitorsCount: 0, visitorsNames: null, amount: null,
+                    notes: notes.trim() || 'Não teve reunião nesta semana.',
+                    createdBy: userEmail, status: 'sem_reuniao',
+                  });
+                  await load();
+                  setNotice('Marcado: não teve reunião nesta semana.');
+                } catch (err) {
+                  setNotice(err instanceof Error ? err.message : 'Erro ao marcar.');
+                } finally { setBusy(false); }
+              }}
+              className="rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-zinc-200 text-sm font-bold px-4 py-2.5">
+              Não teve reunião esta semana
+            </button>
             <button disabled={busy} onClick={save}
               className="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-black px-4 py-2.5">
               {busy ? 'Salvando…' : 'Salvar relatório'}
