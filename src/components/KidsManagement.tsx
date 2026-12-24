@@ -1,3 +1,4 @@
+import { searchMembers, MemberOption } from '../lib/schedulesService';
 import { SkeletonCards } from './Skeleton';
 import React, { useEffect, useState } from 'react';
 import { AuthUser } from '../types';
@@ -73,6 +74,7 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
     age_max: number;
     description: string;
   } | null>(null);
+  const [personResults, setPersonResults] = useState<MemberOption[]>([]);
   const [scheduleForm, setScheduleForm] = useState<{
     service_date: string;
     service_name: string;
@@ -879,12 +881,33 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                   value={scheduleForm.service_name}
                   onChange={(e) => setScheduleForm({ ...scheduleForm, service_name: e.target.value })}
                 />
-                <input
-                  className={inputCls}
-                  placeholder="Nome da pessoa *"
-                  value={scheduleForm.person_name}
-                  onChange={(e) => setScheduleForm({ ...scheduleForm, person_name: e.target.value })}
-                />
+                <div className="relative">
+                  <input
+                    className={inputCls}
+                    placeholder="Buscar pessoa na base pelo nome *"
+                    value={scheduleForm.person_name}
+                    onChange={async (e) => {
+                      const v = e.target.value;
+                      setScheduleForm({ ...scheduleForm, person_name: v });
+                      setPersonResults(v.trim().length >= 2 ? await searchMembers(v) : []);
+                    }}
+                  />
+                  {personResults.length > 0 && (
+                    <div className="absolute z-20 mt-1 w-full rounded-xl bg-zinc-900 border border-zinc-700 shadow-xl overflow-hidden">
+                      {personResults.map((m) => (
+                        <button key={m.id} type="button"
+                          className="w-full text-left px-3.5 py-2.5 hover:bg-zinc-800 transition"
+                          onClick={() => {
+                            setScheduleForm({ ...scheduleForm, person_name: m.full_name, person_email: m.email || scheduleForm.person_email });
+                            setPersonResults([]);
+                          }}>
+                          <span className="block text-sm font-semibold text-zinc-100">{m.full_name}</span>
+                          {m.email && <span className="block text-[11px] text-zinc-500">{m.email}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <input
                   className={inputCls}
                   placeholder="E-mail (opcional)"
