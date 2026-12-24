@@ -40,7 +40,7 @@ export const CellReports: React.FC<{ cell: MyCell; userEmail: string }> = ({ cel
     ...Array.from({ length: totalDays }, (_, i) => new Date(year, month, i + 1)),
   ];
   const monthLabel = cursor.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  const pendingCount = cells.filter((d) => d && meetingWeekdays.has(d.getDay()) && iso(d) < todayIso && !byDate.has(iso(d))).length;
+  const doneCount = cells.filter((d) => d && byDate.has(iso(d))).length;
 
   const openDay = (dateIso: string) => {
     setSelected(dateIso); setNotice(null);
@@ -92,9 +92,8 @@ export const CellReports: React.FC<{ cell: MyCell; userEmail: string }> = ({ cel
       </div>
 
       <p className="text-xs text-zinc-400">
-        <span className="text-emerald-400 font-bold">● Verde</span> relatório feito ·{' '}
-        <span className="text-red-400 font-bold">● Vermelho</span> pendente
-        {pendingCount > 0 && <> · <strong className="text-red-300">{pendingCount} pendente(s) neste mês</strong></>}
+        <span className="text-emerald-400 font-bold">● Verde</span> relatório lançado no app
+        {doneCount > 0 ? ` · ${doneCount} neste mês` : ' · nenhum neste mês ainda'}
         {cell.isLeader ? ' · Toque num dia para lançar.' : ''}
       </p>
 
@@ -107,12 +106,12 @@ export const CellReports: React.FC<{ cell: MyCell; userEmail: string }> = ({ cel
           const dateIso = iso(d);
           const isMeeting = meetingWeekdays.has(d.getDay());
           const done = byDate.has(dateIso);
-          const pending = isMeeting && !done && dateIso < todayIso;
+          const pending = false; // sem supor pendência: só relatório lançado aparece
           const isToday = dateIso === todayIso;
-          const clickable = cell.isLeader && (isMeeting || done);
+          const clickable = cell.isLeader && dateIso <= todayIso;
           return (
             <button key={i} disabled={!clickable} onClick={() => openDay(dateIso)}
-              title={done ? 'Relatório feito' : pending ? 'Relatório pendente' : isMeeting ? 'Dia de reunião' : ''}
+              title={done ? 'Relatório lançado' : isMeeting ? 'Dia de reunião — toque para lançar' : ''}
               className={`aspect-square rounded-lg text-xs font-bold flex items-center justify-center transition
                 ${done ? 'bg-emerald-600 text-white' : pending ? 'bg-red-600/80 text-white' : isMeeting ? 'bg-zinc-800 text-zinc-200' : 'text-zinc-600'}
                 ${isToday ? 'ring-2 ring-amber-400' : ''} ${selected === dateIso ? 'ring-2 ring-white' : ''}
