@@ -8,6 +8,8 @@ import datetime
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -42,11 +44,39 @@ NS = {
 }
 
 
-def fetch_sermons():
+def _fetch_feed_root():
+    """Baixa e parseia o RSS, com retry em falhas transitórias do YouTube.
+
+    Em 25/12/2026 o feed respondeu HTTP 503 e, sem tratamento, derrubou o
+    workflow inteiro (inclusive o passo do financeiro). Erros 429/5xx,
+    de rede/timeout e XML truncado são tentados de novo com espera
+    crescente; erro permanente (ex.: 404) sobe na hora para o aviso em
+    main() ficar visível no log.
+    """
     url = f"https://www.youtube.com/feeds/videos.xml?channel_id={CHANNEL_ID}"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        root = ET.fromstring(resp.read())
+    last_error = None
+    for attempt in range(1, 4):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return ET.fromstring(resp.read())
+        except urllib.error.HTTPError as e:
+            if e.code != 429 and e.code < 500:
+                raise
+            last_error = e
+        except (urllib.error.URLError, TimeoutError, ConnectionError,
+                ET.ParseError) as e:
+            last_error = e
+        if attempt < 3:
+            wait = 5 * (3 ** (attempt - 1))  # 5s, depois 15s
+            print(f"Feed do YouTube indisponível ({last_error}); "
+                  f"tentativa {attempt}/3, aguardando {wait}s para repetir...")
+            time.sleep(wait)
+    raise last_error
+
+
+def fetch_sermons():
+    root = _fetch_feed_root()
 
     sermons = []
     for entry in root.findall("atom:entry", NS):
@@ -90,7 +120,17 @@ def supabase_request(method, path, payload=None):
 
 
 def main():
-    sermons = fetch_sermons()
+    try:
+        sermons = fetch_sermons()
+    except Exception as e:
+        # Pregações são conteúdo complementar: falha do feed do YouTube não
+        # pode derrubar o workflow nem pular os passos seguintes. O aviso
+        # fica visível no log (annotation no GitHub Actions) e a próxima
+        # rodada, em 2h, tenta de novo.
+        print(f"::warning::Não foi possível buscar o feed do YouTube ({e}). "
+              "Pregações não sincronizadas nesta rodada; os demais passos "
+              "do workflow seguem normalmente.")
+        return
     if not sermons:
         print("Nenhum vídeo no RSS do canal; nada a sincronizar.")
         return
