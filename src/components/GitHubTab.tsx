@@ -16,6 +16,26 @@ import {
 export const GitHubTab: React.FC = () => {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<string | null>(null);
+
+  const handleSyncNow = async () => {
+    setSyncing(true); setSyncResult(null);
+    try {
+      const supabase = getSupabase();
+      if (!supabase) { setSyncResult('Supabase não configurado.'); return; }
+      const { data, error } = await supabase.functions.invoke('sync-now');
+      if (error) {
+        let msg = error.message;
+        try { const body = await (error as any).context?.json(); if (body?.error) msg = body.error; } catch { /* mantém */ }
+        setSyncResult(msg);
+      } else {
+        setSyncResult(data?.message || 'Sincronização iniciada.');
+      }
+    } catch (e: any) {
+      setSyncResult(`Erro ao sincronizar: ${e.message}`);
+    } finally { setSyncing(false); }
+  };
   const { isConfigured } = getSupabaseConfig();
 
   const handleTestConnection = async () => {
@@ -43,6 +63,33 @@ export const GitHubTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <div className="bg-zinc-900/80 border border-emerald-500/30 rounded-3xl p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+            <RefreshCw className="w-5 h-5 text-emerald-400" />
+          </div>
+          <div>
+            <h3 className="text-base font-black text-white">Sincronizar com a inChurch agora</h3>
+            <p className="text-xs text-zinc-400">Normalmente roda sozinho a cada 2 horas (eventos, células, membros, participantes, pregações do YouTube e financeiro). Toque para atualizar já — leva de 1 a 3 minutos.</p>
+          </div>
+        </div>
+        <button onClick={handleSyncNow} disabled={syncing}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-black transition cursor-pointer">
+          <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+          {syncing ? 'Iniciando...' : 'Sincronizar agora'}
+        </button>
+        {syncResult && (
+          <div className="flex items-start gap-2 text-xs text-zinc-300 bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
+            {syncResult.startsWith('Sincronização iniciada') ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+            )}
+            <span>{syncResult}</span>
+          </div>
+        )}
+      </div>
+
       <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center">
