@@ -84,16 +84,16 @@ export const ObraSection: React.FC<{ settings: SiteSettings }> = ({ settings }) 
               <Share2 className="w-4 h-4 text-emerald-400" /> Compartilhar
             </button>
           </div>
-          <p className="text-[11px] text-zinc-500 flex items-center gap-1.5">
-            <Smartphone className="w-3.5 h-3.5" /> No app do banco: Pix copia e cola, confira o recebedor <strong className="text-zinc-300">{settings.obraPixName}</strong> e confirme.
+          <p className="text-[11px] text-zinc-500 leading-relaxed">
+            No app do banco: Pix copia e cola, confira o recebedor <strong className="text-zinc-300">{settings.obraPixName}</strong> e confirme.
           </p>
         </div>
 
         <div className="p-6 sm:p-10 flex flex-col items-center justify-center gap-4 bg-zinc-950/40">
           {settings.obraVideoUrl && (
-            <div className="relative w-full max-w-xs">
+            <div className="relative w-[260px] max-w-full">
               <video src={settings.obraVideoUrl} autoPlay muted={muted} loop playsInline
-                className="w-full aspect-[9/16] max-h-80 object-cover rounded-3xl border border-emerald-500/30 shadow-2xl" />
+                className="w-full aspect-[9/16] object-cover rounded-3xl border border-emerald-500/30 shadow-2xl bg-black" />
               <button onClick={() => setMuted(!muted)} aria-label={muted ? 'Liberar áudio' : 'Mutar'}
                 className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/70 backdrop-blur text-white text-[11px] font-black cursor-pointer">
                 {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
