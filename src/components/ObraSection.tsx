@@ -22,6 +22,12 @@ export const ObraSection: React.FC<{ settings: SiteSettings }> = ({ settings }) 
   const copy = async () => {
     try { await navigator.clipboard.writeText(payload); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* ignore */ }
   };
+  const copyAndOpenBank = async () => {
+    await copy();
+    // Não há link universal do Pix: copia o código e tenta abrir o app do banco.
+    // Se nenhum app responder, o código já está copiado para colar manualmente.
+    setTimeout(() => { window.location.href = 'pix://'; }, 350);
+  };
   const share = async () => {
     const text = `🏗️ ${settings.obraTitle}\n\n${settings.obraText}\n\nContribua pelo Pix direto no site:\nhttps://novaliancaesperancajp.com.br/#obra`;
     if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* cancelado */ } }
@@ -67,6 +73,10 @@ export const ObraSection: React.FC<{ settings: SiteSettings }> = ({ settings }) 
               className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black transition cursor-pointer">
               {copied ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               {copied ? 'Pix copiado!' : `Copiar Pix${effective > 0 ? ` de ${brl(effective)}` : ''}`}
+            </button>
+            <button onClick={copyAndOpenBank}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-emerald-900 text-sm font-black transition cursor-pointer">
+              <Smartphone className="w-4 h-4" /> Copiar e abrir o banco
             </button>
             <button onClick={share}
               className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-100 text-sm font-bold transition cursor-pointer">
