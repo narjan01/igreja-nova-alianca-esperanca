@@ -1,0 +1,112 @@
+import React, { useEffect, useState } from 'react';
+import { Palette, Save, CheckCircle2, AlertCircle, Eye } from 'lucide-react';
+import { DEFAULT_SETTINGS, getSiteSettings, saveSiteSettings, SiteSettings } from '../lib/siteSettingsService';
+
+const PRESETS = [
+  { name: 'Azul (atual)', color: '#2563eb' },
+  { name: 'Roxo', color: '#7c3aed' },
+  { name: 'Verde', color: '#059669' },
+  { name: 'Vermelho', color: '#dc2626' },
+  { name: 'Dourado', color: '#d97706' },
+  { name: 'Rosa', color: '#db2777' },
+  { name: 'Turquesa', color: '#0891b2' },
+];
+
+const inputCls = 'w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 outline-none focus:border-sky-500';
+
+export const AppearanceManagement: React.FC = () => {
+  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SETTINGS);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => { getSiteSettings().then(setSettings); }, []);
+
+  const set = <K extends keyof SiteSettings>(key: K, value: SiteSettings[K]) =>
+    setSettings((s) => ({ ...s, [key]: value }));
+
+  const save = async () => {
+    setBusy(true); setNotice(null);
+    try {
+      await saveSiteSettings(settings);
+      setNotice('Aparência salva! Recarregue a página inicial para ver como ficou.');
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Erro ao salvar.');
+    } finally { setBusy(false); }
+  };
+
+  const Toggle: React.FC<{ label: string; hint: string; k: keyof SiteSettings }> = ({ label, hint, k }) => (
+    <label className="flex items-center justify-between gap-3 rounded-xl bg-zinc-950 border border-zinc-800 px-3.5 py-3 cursor-pointer">
+      <span>
+        <span className="block text-sm font-bold text-zinc-100">{label}</span>
+        <span className="block text-[11px] text-zinc-500">{hint}</span>
+      </span>
+      <input type="checkbox" className="w-5 h-5 shrink-0" checked={Boolean(settings[k])}
+        onChange={(e) => set(k, e.target.checked as never)} />
+    </label>
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 space-y-4">
+        <h3 className="text-base font-black text-white flex items-center gap-2"><Palette className="w-5 h-5 text-sky-400" /> Cor principal do site</h3>
+        <div className="flex flex-wrap gap-2">
+          {PRESETS.map((p) => (
+            <button key={p.color} onClick={() => set('brandColor', p.color)}
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition ${settings.brandColor === p.color ? 'border-white text-white' : 'border-zinc-800 text-zinc-300'}`}>
+              <span className="w-4 h-4 rounded-full" style={{ background: p.color }} />{p.name}
+            </button>
+          ))}
+          <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-zinc-800 text-xs font-bold text-zinc-300 cursor-pointer">
+            <input type="color" value={settings.brandColor} onChange={(e) => set('brandColor', e.target.value)} className="w-6 h-6 bg-transparent cursor-pointer" />
+            Outra cor
+          </label>
+        </div>
+        <div className="rounded-2xl p-4 text-white text-sm font-bold" style={{ background: settings.brandColor }}>
+          Prévia: botões e destaques ficam nesta cor
+        </div>
+      </div>
+
+      <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 space-y-4">
+        <h3 className="text-base font-black text-white">Banner da página inicial</h3>
+        <input className={inputCls} placeholder="Endereço da imagem do banner (URL)" value={settings.bannerUrl}
+          onChange={(e) => set('bannerUrl', e.target.value)} />
+        {settings.bannerUrl && <img src={settings.bannerUrl} alt="Banner" className="rounded-2xl w-full max-h-48 object-cover border border-zinc-800" />}
+        <p className="text-[11px] text-zinc-500">Cole o link de uma imagem (ex.: enviada no Supabase Storage ou outro site). Padrão: /banner.png</p>
+      </div>
+
+      <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 space-y-4">
+        <h3 className="text-base font-black text-white">Barra de aviso no topo</h3>
+        <Toggle label="Mostrar barra de aviso" hint="Faixa colorida no topo do site, ótima para eventos" k="announcementEnabled" />
+        <input className={inputCls} placeholder="Texto do aviso (ex.: Vigília sábado às 22h!)" value={settings.announcementText}
+          onChange={(e) => set('announcementText', e.target.value)} />
+        <input className={inputCls} placeholder="Link ao tocar no aviso (opcional)" value={settings.announcementLink}
+          onChange={(e) => set('announcementLink', e.target.value)} />
+      </div>
+
+      <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 space-y-3">
+        <h3 className="text-base font-black text-white flex items-center gap-2"><Eye className="w-5 h-5 text-sky-400" /> Seções da página inicial</h3>
+        <Toggle label="Pregações Recentes" hint="Carrossel de palavras do YouTube" k="showSermons" />
+        <Toggle label="Notícias e comunicados" hint="Cards de notícias da igreja" k="showNews" />
+        <Toggle label="Programação semanal" hint="Cultos fixos e eventos da inChurch" k="showSchedule" />
+        <Toggle label="Onde estamos" hint="Endereço e mapa" k="showLocation" />
+      </div>
+
+      <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 space-y-4">
+        <h3 className="text-base font-black text-white">Texto do rodapé</h3>
+        <input className={inputCls} placeholder="Ex.: Uma igreja para pertencer" value={settings.footerText}
+          onChange={(e) => set('footerText', e.target.value)} />
+      </div>
+
+      <button onClick={save} disabled={busy}
+        className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-black transition cursor-pointer">
+        <Save className="w-4 h-4" />{busy ? 'Salvando...' : 'Salvar aparência'}
+      </button>
+      {notice && (
+        <div className="flex items-start gap-2 text-xs text-zinc-300 bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
+          {notice.startsWith('Aparência salva') ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />}
+          <span>{notice}</span>
+        </div>
+      )}
+    </div>
+  );
+};
