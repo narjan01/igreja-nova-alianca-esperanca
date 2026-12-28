@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, CheckCircle2, Share2, HeartHandshake, Smartphone } from 'lucide-react';
+import { Copy, CheckCircle2, Share2, HeartHandshake, Smartphone, Volume2, VolumeX } from 'lucide-react';
 import { SiteSettings } from '../lib/siteSettingsService';
 import { buildPixPayload } from '../lib/pix';
 
@@ -9,6 +9,7 @@ export const ObraSection: React.FC<{ settings: SiteSettings }> = ({ settings }) 
   const [amount, setAmount] = useState<number>(50);
   const [custom, setCustom] = useState('');
   const [copied, setCopied] = useState(false);
+  const [muted, setMuted] = useState(true);
 
   const effective = custom ? parseFloat(custom.replace(',', '.')) || 0 : amount;
   const payload = useMemo(
@@ -90,8 +91,15 @@ export const ObraSection: React.FC<{ settings: SiteSettings }> = ({ settings }) 
 
         <div className="p-6 sm:p-10 flex flex-col items-center justify-center gap-4 bg-zinc-950/40">
           {settings.obraVideoUrl && (
-            <video src={settings.obraVideoUrl} autoPlay muted loop playsInline
-              className="w-full max-w-xs aspect-[9/16] max-h-80 object-cover rounded-3xl border border-emerald-500/30 shadow-2xl" />
+            <div className="relative w-full max-w-xs">
+              <video src={settings.obraVideoUrl} autoPlay muted={muted} loop playsInline
+                className="w-full aspect-[9/16] max-h-80 object-cover rounded-3xl border border-emerald-500/30 shadow-2xl" />
+              <button onClick={() => setMuted(!muted)} aria-label={muted ? 'Liberar áudio' : 'Mutar'}
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/70 backdrop-blur text-white text-[11px] font-black cursor-pointer">
+                {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                {muted ? 'Liberar áudio' : 'Mutar'}
+              </button>
+            </div>
           )}
           <div className="p-3 bg-white rounded-3xl shadow-xl">
             <img src={qrUrl} alt="QR Code Pix da Obra" className="w-52 h-52 sm:w-64 sm:h-64" loading="lazy" />
