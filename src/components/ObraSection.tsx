@@ -37,7 +37,21 @@ export const ObraSection: React.FC<{ settings: SiteSettings }> = ({ settings }) 
 
   return (
     <section id="obra" className="max-w-6xl mx-auto px-4 sm:px-6 w-full scroll-mt-[68px] lg:scroll-mt-32">
-      <div className="rounded-3xl overflow-hidden border border-emerald-500/30 bg-gradient-to-br from-emerald-950 via-zinc-900 to-zinc-950 shadow-2xl shadow-emerald-950/40 grid md:grid-cols-2">
+      <div className="rounded-3xl overflow-hidden border border-emerald-500/30 bg-gradient-to-br from-emerald-950 via-zinc-900 to-zinc-950 shadow-2xl shadow-emerald-950/40 grid md:grid-cols-[260px_1fr] xl:grid-cols-[280px_1fr_340px]">
+        <div className="p-6 sm:p-8 flex items-start justify-center bg-zinc-950/40">
+          {settings.obraVideoUrl && (
+            <div className="relative w-full max-w-[280px]">
+              <video src={settings.obraVideoUrl} autoPlay muted={muted} loop playsInline
+                className="w-full aspect-[9/16] object-cover rounded-3xl border border-emerald-500/30 shadow-2xl bg-black" />
+              <button onClick={() => setMuted(!muted)} aria-label={muted ? 'Liberar áudio' : 'Mutar'}
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/70 backdrop-blur text-white text-[11px] font-black cursor-pointer">
+                {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                {muted ? 'Liberar áudio' : 'Mutar'}
+              </button>
+            </div>
+          )}
+        </div>
+
         <div className="p-6 sm:p-10 space-y-4">
           <p className="text-[11px] font-black uppercase tracking-widest text-emerald-400 flex items-center gap-1.5">
             <HeartHandshake className="w-4 h-4" /> Novo Templo
@@ -89,20 +103,9 @@ export const ObraSection: React.FC<{ settings: SiteSettings }> = ({ settings }) 
           </p>
         </div>
 
-        <div className="p-6 sm:p-10 flex flex-col items-center justify-center gap-4 bg-zinc-950/40">
-          {settings.obraVideoUrl && (
-            <div className="relative w-[260px] max-w-full">
-              <video src={settings.obraVideoUrl} autoPlay muted={muted} loop playsInline
-                className="w-full aspect-[9/16] object-cover rounded-3xl border border-emerald-500/30 shadow-2xl bg-black" />
-              <button onClick={() => setMuted(!muted)} aria-label={muted ? 'Liberar áudio' : 'Mutar'}
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/70 backdrop-blur text-white text-[11px] font-black cursor-pointer">
-                {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                {muted ? 'Liberar áudio' : 'Mutar'}
-              </button>
-            </div>
-          )}
-          <div className="p-3 bg-white rounded-3xl shadow-xl">
-            <img src={qrUrl} alt="QR Code Pix da Obra" className="w-52 h-52 sm:w-64 sm:h-64" loading="lazy" />
+        <div className="p-6 sm:p-8 flex flex-col items-center justify-center gap-3 bg-zinc-950/40 md:col-span-2 xl:col-span-1">
+          <div className="p-3 bg-white rounded-3xl shadow-xl w-full max-w-[344px]">
+            <img src={qrUrl} alt="QR Code Pix da Obra" className="w-full max-w-[320px] aspect-square" loading="lazy" />
           </div>
           <p className="text-xs text-zinc-400 text-center">Aponte a câmera do banco{effective > 0 ? <> — valor de <strong className="text-emerald-300">{brl(effective)}</strong> já preenchido</> : ''}</p>
         </div>
