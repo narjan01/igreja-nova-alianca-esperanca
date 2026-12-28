@@ -88,7 +88,11 @@ export const ObraSection: React.FC<{ settings: SiteSettings }> = ({ settings }) 
           </p>
         </div>
 
-        <div className="p-6 sm:p-10 flex flex-col items-center justify-center gap-3 bg-zinc-950/40">
+        <div className="p-6 sm:p-10 flex flex-col items-center justify-center gap-4 bg-zinc-950/40">
+          {settings.obraVideoUrl && (
+            <video src={settings.obraVideoUrl} autoPlay muted loop playsInline
+              className="w-full max-w-xs aspect-[9/16] max-h-80 object-cover rounded-3xl border border-emerald-500/30 shadow-2xl" />
+          )}
           <div className="p-3 bg-white rounded-3xl shadow-xl">
             <img src={qrUrl} alt="QR Code Pix da Obra" className="w-52 h-52 sm:w-64 sm:h-64" loading="lazy" />
           </div>
