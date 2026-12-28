@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Palette, Save, CheckCircle2, AlertCircle, Eye } from 'lucide-react';
 import { DEFAULT_SETTINGS, getSiteSettings, saveSiteSettings, SiteSettings } from '../lib/siteSettingsService';
+import { BannerUpload } from './BannerUpload';
 
 const PRESETS = [
   { name: 'Azul (atual)', color: '#2563eb' },
@@ -68,7 +69,8 @@ export const AppearanceManagement: React.FC = () => {
 
       <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 space-y-4">
         <h3 className="text-base font-black text-white">Banner da página inicial</h3>
-        <input className={inputCls} placeholder="Endereço da imagem do banner (URL)" value={settings.bannerUrl}
+        <BannerUpload onUploaded={(url) => set('bannerUrl', url)} />
+        <input className={inputCls} placeholder="Ou cole o endereço da imagem do banner (URL)" value={settings.bannerUrl}
           onChange={(e) => set('bannerUrl', e.target.value)} />
         {settings.bannerUrl && <img src={settings.bannerUrl} alt="Banner" className="rounded-2xl w-full max-h-48 object-cover border border-zinc-800" />}
         <p className="text-[11px] text-zinc-500">Cole o link de uma imagem (ex.: enviada no Supabase Storage ou outro site). Padrão: /banner.png</p>
