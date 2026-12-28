@@ -97,6 +97,28 @@ export const AppearanceManagement: React.FC = () => {
           onChange={(e) => set('footerText', e.target.value)} />
       </div>
 
+
+      <div className="bg-zinc-900/80 border border-emerald-500/30 rounded-3xl p-6 space-y-4">
+        <h3 className="text-base font-black text-white">Obra do Novo Templo (doações Pix)</h3>
+        <Toggle label="Mostrar seção da Obra" hint="Seção de doações + botão flutuante Contribuir no celular" k="showObra" />
+        <input className={inputCls} placeholder="Título" value={settings.obraTitle} onChange={(e) => set('obraTitle', e.target.value)} />
+        <textarea className={inputCls} rows={3} placeholder="Texto da campanha" value={settings.obraText} onChange={(e) => set('obraText', e.target.value)} />
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className="text-xs font-bold text-zinc-400 space-y-1">Meta (R$, 0 = sem barra)
+            <input type="number" min="0" className={inputCls} value={settings.obraGoal || ''} onChange={(e) => set('obraGoal', Number(e.target.value) || 0)} />
+          </label>
+          <label className="text-xs font-bold text-zinc-400 space-y-1">Já arrecadado (R$)
+            <input type="number" min="0" className={inputCls} value={settings.obraRaised || ''} onChange={(e) => set('obraRaised', Number(e.target.value) || 0)} />
+          </label>
+        </div>
+        <label className="text-xs font-bold text-zinc-400 space-y-1 block">Chave Pix da obra
+          <input className={inputCls} value={settings.obraPixKey} onChange={(e) => set('obraPixKey', e.target.value)} />
+        </label>
+        <label className="text-xs font-bold text-zinc-400 space-y-1 block">Nome do recebedor (como aparece no banco)
+          <input className={inputCls} value={settings.obraPixName} onChange={(e) => set('obraPixName', e.target.value)} />
+        </label>
+      </div>
+
       <button onClick={save} disabled={busy}
         className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-black transition cursor-pointer">
         <Save className="w-4 h-4" />{busy ? 'Salvando...' : 'Salvar aparência'}
