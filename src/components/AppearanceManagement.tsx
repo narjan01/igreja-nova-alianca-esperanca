@@ -114,6 +114,9 @@ export const AppearanceManagement: React.FC = () => {
         <label className="text-xs font-bold text-zinc-400 space-y-1 block">Chave Pix da obra
           <input className={inputCls} value={settings.obraPixKey} onChange={(e) => set('obraPixKey', e.target.value)} />
         </label>
+        <label className="text-xs font-bold text-zinc-400 space-y-1 block">Vídeo da obra (URL, roda em looping; vazio = sem vídeo)
+          <input className={inputCls} value={settings.obraVideoUrl} onChange={(e) => set('obraVideoUrl', e.target.value)} />
+        </label>
         <label className="text-xs font-bold text-zinc-400 space-y-1 block">Nome do recebedor (como aparece no banco)
           <input className={inputCls} value={settings.obraPixName} onChange={(e) => set('obraPixName', e.target.value)} />
         </label>

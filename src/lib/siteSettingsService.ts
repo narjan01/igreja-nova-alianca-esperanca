@@ -18,6 +18,7 @@ export interface SiteSettings {
   obraRaised: number;
   obraPixKey: string;
   obraPixName: string;
+  obraVideoUrl: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -38,6 +39,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   obraRaised: 0,
   obraPixKey: '1d362bc4-b229-4ce0-bc62-be6c9c75c53d',
   obraPixName: 'GILSON ANTONIO DE ARAUJO',
+  obraVideoUrl: 'https://yzfklvqyveugjlbissmq.supabase.co/storage/v1/object/public/site-media/obra-video.mp4',
 };
 
 const CACHE_KEY = 'site_settings_v1';
