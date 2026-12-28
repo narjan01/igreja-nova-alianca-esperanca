@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChurchEvent, ChurchNews } from '../types';
 import { ChurchDataService } from '../lib/churchDataService';
 import SermonsSection from './SermonsSection';
+import { cachedSettings, getSiteSettings, SiteSettings } from '../lib/siteSettingsService';
 import { 
   Church, 
   Calendar, 
@@ -157,6 +158,8 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+  const [settings, setSettings] = useState<SiteSettings>(() => cachedSettings());
+  useEffect(() => { getSiteSettings().then(setSettings); }, []);
   const [events, setEvents] = useState<ChurchEvent[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState<ChurchEvent | null>(null);
@@ -367,6 +370,25 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans selection:bg-blue-500/30 selection:text-blue-200">
       <h1 className="sr-only">Igreja Nova Aliança Esperança — João Pessoa / PB</h1>
+      <style>{`
+        .bg-blue-600 { background-color: ${settings.brandColor} !important; }
+        .text-sky-400 { color: ${settings.brandColor} !important; filter: brightness(1.5); }
+        ${!settings.showNews ? '#noticias { display: none !important; }' : ''}
+        ${!settings.showSchedule ? '#programacao { display: none !important; }' : ''}
+        ${!settings.showLocation ? '#localizacao { display: none !important; }' : ''}
+      `}</style>
+      {settings.announcementEnabled && settings.announcementText && (
+        settings.announcementLink ? (
+          <a href={settings.announcementLink} target="_blank" rel="noopener noreferrer"
+            className="block text-center text-white text-xs sm:text-sm font-bold px-4 py-2.5" style={{ background: settings.brandColor }}>
+            {settings.announcementText}
+          </a>
+        ) : (
+          <div className="text-center text-white text-xs sm:text-sm font-bold px-4 py-2.5" style={{ background: settings.brandColor }}>
+            {settings.announcementText}
+          </div>
+        )
+      )}
       
       {/* Top Navbar */}
       <nav className="border-b border-blue-900/40 bg-zinc-950/90 backdrop-blur-md sticky top-0 z-40">
@@ -647,14 +669,14 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
           <section className="hidden sm:block pt-4 sm:pt-6 max-w-6xl mx-auto px-4 sm:px-6">
             <div className="rounded-2xl sm:rounded-3xl overflow-hidden border border-blue-500/30 shadow-2xl shadow-blue-950/40 relative group">
               <img 
-                src="/banner.png" 
+                src={settings.bannerUrl || "/banner.png"} 
                 alt="Nova Aliança Esperança" 
                 className="w-full h-auto object-cover max-h-[460px] transition duration-700 group-hover:scale-[1.01]"
               />
             </div>
           </section>
 
-          <SermonsSection />
+          {settings.showSermons && <SermonsSection />}
 
 
           {/* ========================================================================= */}
@@ -1619,6 +1641,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
           </a>
         </div>
 
+        {settings.footerText && <p className="font-bold text-zinc-300">{settings.footerText}</p>}
         <p>&copy; {new Date().getFullYear()} Igreja Nova Aliança Esperança — João Pessoa / PB</p>
         <p className="text-[11px] text-zinc-400">
           R. Joaquim Monteiro de Franca, 457 - Gramame / Colinas do Sul

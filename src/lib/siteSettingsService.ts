@@ -1,0 +1,55 @@
+import { getSupabase } from './supabase';
+
+export interface SiteSettings {
+  brandColor: string;
+  bannerUrl: string;
+  announcementEnabled: boolean;
+  announcementText: string;
+  announcementLink: string;
+  showSermons: boolean;
+  showNews: boolean;
+  showSchedule: boolean;
+  showLocation: boolean;
+  footerText: string;
+}
+
+export const DEFAULT_SETTINGS: SiteSettings = {
+  brandColor: '#2563eb',
+  bannerUrl: '/banner.png',
+  announcementEnabled: false,
+  announcementText: '',
+  announcementLink: '',
+  showSermons: true,
+  showNews: true,
+  showSchedule: true,
+  showLocation: true,
+  footerText: '',
+};
+
+const CACHE_KEY = 'site_settings_v1';
+
+export function cachedSettings(): SiteSettings {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch { /* ignore */ }
+  return DEFAULT_SETTINGS;
+}
+
+export async function getSiteSettings(): Promise<SiteSettings> {
+  const supabase = getSupabase();
+  if (!supabase) return cachedSettings();
+  const { data, error } = await supabase.from('site_settings').select('value').eq('key', 'front').maybeSingle();
+  if (error || !data) return cachedSettings();
+  const merged = { ...DEFAULT_SETTINGS, ...(data.value as Partial<SiteSettings>) };
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(merged)); } catch { /* ignore */ }
+  return merged;
+}
+
+export async function saveSiteSettings(settings: SiteSettings): Promise<void> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase não configurado.');
+  const { error } = await supabase.from('site_settings').upsert({ key: 'front', value: settings, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(settings)); } catch { /* ignore */ }
+}

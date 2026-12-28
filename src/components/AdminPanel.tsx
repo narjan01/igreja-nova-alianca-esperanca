@@ -10,6 +10,7 @@ import { FinanceiroTab } from './FinanceiroTab';
 import { ConfraTab } from './ConfraTab';
 import { AgendaTab } from './AgendaTab';
 import { GitHubTab } from './GitHubTab';
+import { AppearanceManagement } from './AppearanceManagement';
 import { TrailsManagement } from './TrailsManagement';
 import { KidsManagement } from './KidsManagement';
 import { SchedulesManagement } from './SchedulesManagement';
@@ -37,7 +38,8 @@ import {
   Route,
   Baby,
   ClipboardList,
-  Wallet
+  Wallet,
+  Palette
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -46,7 +48,7 @@ interface AdminPanelProps {
   onLogout: () => void;
 }
 
-type MainModule = 'minha-area' | 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'financeiro' | 'usuarios' | 'integracoes';
+type MainModule = 'minha-area' | 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'financeiro' | 'usuarios' | 'aparencia' | 'integracoes';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   currentUser, 
@@ -63,6 +65,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const canAccessEscalas = AuthService.hasAccess(currentUser, 'escalas');
   const canAccessFinanceiro = AuthService.hasAccess(currentUser, 'financeiro');
   const canAccessIntegracoes = currentUser.role === 'admin';
+  const canAccessAparencia = currentUser.role === 'admin' || currentUser.role === 'pastor';
   const canAccessUsuarios = currentUser.role === 'admin';
 
   // Determinar o módulo inicial baseado nas permissões do usuário
@@ -112,6 +115,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     escalas: { title: 'Escalas', what: 'Quem faz o quê em cada culto — direção, oração, dízimo, palavra e as tarefas das células.', tip: 'Ao salvar, a pessoa recebe um e-mail com as instruções.' },
     financeiro: { title: 'Financeiro', what: 'Entradas, saídas, contas e relatórios da igreja.', tip: 'Comece pelo Resumo do mês; lance em Lançamentos.' },
     usuarios: { title: 'Usuários', what: 'Quem tem acesso ao painel e o que cada pessoa pode ver e fazer.', tip: 'Louvor, Tesoureiro e Kids são permissões extras, à parte do cargo.' },
+    aparencia: { title: 'Aparência do site', what: 'Personalize a página inicial: cor, banner, aviso no topo e quais seções aparecem.', tip: 'Salve e recarregue a página inicial para ver o resultado.' },
     integracoes: { title: 'Integrações', what: 'Ligações técnicas do site com inChurch, YouTube e banco de dados.', tip: 'Área técnica — só mexa se souber o que está fazendo.' },
   };
 
@@ -329,6 +333,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
 
             {/* INTEGRAÇÕES TÉCNICAS (Exclusivo Administrador Geral) */}
+            {canAccessAparencia && (
+              <button
+                onClick={() => setActiveModule('aparencia')}
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                  activeModule === 'aparencia'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-950/50'
+                    : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+                }`}
+              >
+                <Palette className="w-4 h-4" />
+                <span>Aparência</span>
+              </button>
+            )}
             {canAccessIntegracoes && (
               <button
                 onClick={() => setActiveModule('integracoes')}
@@ -516,6 +533,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         )}
 
         {/* INTEGRAÇÕES TÉCNICAS */}
+        {activeModule === 'aparencia' && canAccessAparencia && (
+          <ErrorBoundary key={'aparencia'} moduleName="Aparência">
+          <AppearanceManagement />
+          </ErrorBoundary>
+        )}
+
         {activeModule === 'integracoes' && canAccessIntegracoes && (
           <ErrorBoundary key={'integracoes'} moduleName="Integrações">
           <GitHubTab />
