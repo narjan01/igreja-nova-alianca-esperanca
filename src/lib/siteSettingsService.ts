@@ -11,6 +11,13 @@ export interface SiteSettings {
   showSchedule: boolean;
   showLocation: boolean;
   footerText: string;
+  showObra: boolean;
+  obraTitle: string;
+  obraText: string;
+  obraGoal: number;
+  obraRaised: number;
+  obraPixKey: string;
+  obraPixName: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -24,6 +31,13 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   showSchedule: true,
   showLocation: true,
   footerText: '',
+  showObra: true,
+  obraTitle: 'Contribua com esta OBRA',
+  obraText: 'Estamos construindo o novo templo da Nova Aliança Esperança. Cada oferta nos aproxima desse sonho — contribua com o valor que Deus colocar no seu coração.',
+  obraGoal: 0,
+  obraRaised: 0,
+  obraPixKey: '1d362bc4-b229-4ce0-bc62-be6c9c75c53d',
+  obraPixName: 'GILSON ANTONIO DE ARAUJO',
 };
 
 const CACHE_KEY = 'site_settings_v1';

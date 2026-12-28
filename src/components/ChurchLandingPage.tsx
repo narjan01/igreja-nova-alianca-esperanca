@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChurchEvent, ChurchNews } from '../types';
 import { ChurchDataService } from '../lib/churchDataService';
 import SermonsSection from './SermonsSection';
+import { ObraSection } from './ObraSection';
 import { cachedSettings, getSiteSettings, SiteSettings } from '../lib/siteSettingsService';
 import { 
   Church, 
@@ -390,6 +391,11 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
         )
       )}
       
+      {settings.showObra && (
+        <a href="#obra" className="sm:hidden fixed bottom-24 right-4 z-40 inline-flex items-center gap-1.5 px-4 py-3 rounded-full bg-emerald-600 text-white text-xs font-black shadow-2xl shadow-emerald-950/60">
+          <HeartHandshake className="w-4 h-4" /> Contribuir
+        </a>
+      )}
       {/* Top Navbar */}
       <nav className="border-b border-blue-900/40 bg-zinc-950/90 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 lg:h-auto lg:py-3 flex items-center justify-between">
@@ -675,6 +681,8 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
               />
             </div>
           </section>
+
+          {settings.showObra && <ObraSection settings={settings} />}
 
           {settings.showSermons && <SermonsSection />}
 
