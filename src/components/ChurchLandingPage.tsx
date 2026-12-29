@@ -377,6 +377,10 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
         ${!settings.showNews ? '#noticias { display: none !important; }' : ''}
         ${!settings.showSchedule ? '#programacao { display: none !important; }' : ''}
         ${!settings.showLocation ? '#localizacao { display: none !important; }' : ''}
+        ${!settings.showBanner ? '#banner { display: none !important; }' : ''}
+        .home-sections { display: flex; flex-direction: column; }
+        .home-sections > * { width: 100%; }
+        ${(settings.sectionOrder || []).map((id, i) => `#${id} { order: ${i + 1}; }`).join('\n        ')}
       `}</style>
       {settings.announcementEnabled && settings.announcementText && (
         settings.announcementLink ? (
@@ -630,7 +634,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
       {/* ABA 1: INÍCIO (BANNER PANORÂMICO + PROGRAMAÇÃO DESLIZANTE + ONDE ESTAMOS) */}
       {/* ========================================================================= */}
       {activeTab === 'inicio' && (
-        <div className="space-y-12 sm:space-y-16 animate-in fade-in duration-300 pb-16">
+        <div className="home-sections gap-12 sm:gap-16 animate-in fade-in duration-300 pb-16">
           
           {/* Hero mobile: próximo culto dinâmico + atalhos */}
           <section className="sm:hidden px-4 pt-4 space-y-3">
@@ -672,7 +676,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
           </section>
 
           {/* Banner Oficial Panorâmico (desktop/tablet) */}
-          <section className="hidden sm:block pt-4 sm:pt-6 max-w-6xl mx-auto px-4 sm:px-6">
+          <section id="banner" className="hidden sm:block pt-4 sm:pt-6 max-w-6xl mx-auto px-4 sm:px-6 w-full">
             <div className="rounded-2xl sm:rounded-3xl overflow-hidden border border-blue-500/30 shadow-2xl shadow-blue-950/40 relative group">
               <img 
                 src={settings.bannerUrl || "/banner.png"} 
