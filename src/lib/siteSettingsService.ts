@@ -19,6 +19,8 @@ export interface SiteSettings {
   obraPixKey: string;
   obraPixName: string;
   obraVideoUrl: string;
+  showBanner: boolean;
+  sectionOrder: string[];
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -40,6 +42,17 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   obraPixKey: '1d362bc4-b229-4ce0-bc62-be6c9c75c53d',
   obraPixName: 'GILSON ANTONIO DE ARAUJO',
   obraVideoUrl: 'https://yzfklvqyveugjlbissmq.supabase.co/storage/v1/object/public/site-media/obra-video.mp4',
+  showBanner: true,
+  sectionOrder: ['banner', 'obra', 'pregacoes', 'noticias', 'programacao', 'localizacao'],
+};
+
+export const SECTION_LABELS: Record<string, string> = {
+  banner: 'Banner principal',
+  obra: 'Obra do Novo Templo',
+  pregacoes: 'Pregações Recentes',
+  noticias: 'Notícias e Comunicados',
+  programacao: 'Programação e Cultos',
+  localizacao: 'Onde Estamos (mapa)',
 };
 
 const CACHE_KEY = 'site_settings_v1';

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Palette, Save, CheckCircle2, AlertCircle, Eye } from 'lucide-react';
-import { DEFAULT_SETTINGS, getSiteSettings, saveSiteSettings, SiteSettings } from '../lib/siteSettingsService';
+import { Palette, Save, CheckCircle2, AlertCircle, Eye, EyeOff, LayoutGrid, ArrowUp, ArrowDown } from 'lucide-react';
+import { DEFAULT_SETTINGS, getSiteSettings, saveSiteSettings, SiteSettings, SECTION_LABELS } from '../lib/siteSettingsService';
 import { BannerUpload } from './BannerUpload';
 
 const PRESETS = [
@@ -24,6 +24,19 @@ export const AppearanceManagement: React.FC = () => {
 
   const set = <K extends keyof SiteSettings>(key: K, value: SiteSettings[K]) =>
     setSettings((s) => ({ ...s, [key]: value }));
+
+
+  const SECTION_VISIBILITY: Record<string, keyof SiteSettings> = {
+    banner: 'showBanner', obra: 'showObra', pregacoes: 'showSermons',
+    noticias: 'showNews', programacao: 'showSchedule', localizacao: 'showLocation',
+  };
+  const moveSection = (index: number, dir: -1 | 1) => {
+    const order = [...(settings.sectionOrder?.length ? settings.sectionOrder : DEFAULT_SETTINGS.sectionOrder)];
+    const target = index + dir;
+    if (target < 0 || target >= order.length) return;
+    [order[index], order[target]] = [order[target], order[index]];
+    set('sectionOrder', order);
+  };
 
   const save = async () => {
     setBusy(true); setNotice(null);
@@ -122,6 +135,38 @@ export const AppearanceManagement: React.FC = () => {
         <label className="text-xs font-bold text-zinc-400 space-y-1 block">Nome do recebedor (como aparece no banco)
           <input className={inputCls} value={settings.obraPixName} onChange={(e) => set('obraPixName', e.target.value)} />
         </label>
+      </div>
+
+
+      <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 space-y-4">
+        <h3 className="text-base font-black text-white flex items-center gap-2">
+          <LayoutGrid className="w-4 h-4 text-sky-400" /> Ordem das seções da página inicial
+        </h3>
+        <p className="text-xs text-zinc-400">Use as setas para mudar a ordem em que cada parte aparece no site. O olho mostra ou esconde a seção.</p>
+        <div className="space-y-2">
+          {(settings.sectionOrder?.length ? settings.sectionOrder : DEFAULT_SETTINGS.sectionOrder).map((id, i, arr) => {
+            const visKey = SECTION_VISIBILITY[id];
+            const visible = visKey ? Boolean(settings[visKey]) : true;
+            return (
+              <div key={id} className={`flex items-center gap-2 rounded-2xl border px-3 py-2.5 ${visible ? 'border-zinc-700 bg-zinc-950' : 'border-zinc-800 bg-zinc-950/50 opacity-60'}`}>
+                <span className="text-xs font-black text-sky-400 w-5">{i + 1}º</span>
+                <span className="flex-1 text-sm font-bold text-zinc-100">{SECTION_LABELS[id] || id}</span>
+                <button onClick={() => visKey && set(visKey, !visible)} title={visible ? 'Esconder seção' : 'Mostrar seção'}
+                  className="p-2 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 cursor-pointer">
+                  {visible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                </button>
+                <button onClick={() => moveSection(i, -1)} disabled={i === 0} title="Subir"
+                  className="p-2 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 disabled:opacity-30 cursor-pointer">
+                  <ArrowUp className="w-4 h-4" />
+                </button>
+                <button onClick={() => moveSection(i, 1)} disabled={i === arr.length - 1} title="Descer"
+                  className="p-2 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 disabled:opacity-30 cursor-pointer">
+                  <ArrowDown className="w-4 h-4" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <button onClick={save} disabled={busy}
