@@ -86,6 +86,17 @@ Deno.serve(async (req) => {
     const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
     const year = body.year || now.getFullYear();
     const month = body.month || now.getMonth() + 1;
+    const reminder = body.mode === 'reminder';
+    if (reminder && !body.force) {
+      // 1º dia útil do mês; lembrete a cada 5 dias depois dele, até o fim do mês
+      let firstBd = 1;
+      while ([0, 6].includes(new Date(year, month - 1, firstBd).getDay())) firstBd++;
+      const today = now.getDate();
+      const lastDay = new Date(year, month, 0).getDate();
+      if (today <= firstBd || today > lastDay || (today - firstBd) % 5 !== 0) {
+        return json({ ok: true, skipped: true, reason: 'Hoje não é dia de lembrete.', firstBd, today });
+      }
+    }
     // Virada: todos os membros ativos entram no mês como pendente (sem apagar quem já pagou)
     const { data: members } = await supabase.from('louvor_members').select('id,name,email,active').eq('active', true);
     const rows = (members || []).map((m: any) => ({ member_id: m.id, year, month, status: 'pendente' }));
@@ -93,11 +104,17 @@ Deno.serve(async (req) => {
     let sent = 0; const failed: string[] = [];
     if (body.send_email !== false) {
       const { data: cfg } = await supabase.from('louvor_settings').select('value').eq('key', 'config').maybeSingle();
-      const { data: tpl } = await supabase.from('louvor_settings').select('value').eq('key', 'email_template').maybeSingle();
+      const { data: tpl } = await supabase.from('louvor_settings').select('value').eq('key', reminder ? 'reminder_template' : 'email_template').maybeSingle();
+      let recipients = members || [];
+      if (reminder) {
+        const { data: monthly } = await supabase.from('louvor_monthly').select('member_id,status').eq('year', year).eq('month', month);
+        const confirmed = new Set((monthly || []).filter((r: any) => ['pago', 'adiantamento'].includes(r.status)).map((r: any) => r.member_id));
+        recipients = recipients.filter((m: any) => !confirmed.has(m.id));
+      }
       const fee = Number(cfg?.value?.monthlyFee || 10);
       const valor = fee.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
       const fill = (t: string, name: string) => t.replaceAll('{nome}', name).replaceAll('{mes}', MONTHS[month - 1]).replaceAll('{ano}', String(year)).replaceAll('{valor}', valor);
-      for (const m of members || []) {
+      for (const m of recipients) {
         if (!m.email) continue;
         const subject = fill(tpl?.value?.subject || 'Taxa Ministerial - {mes}/{ano}', m.name);
         const text = fill(tpl?.value?.body || 'Olá {nome}, taxa ministerial de {mes}/{ano}: {valor}.', m.name);
