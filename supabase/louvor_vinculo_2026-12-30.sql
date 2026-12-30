@@ -25,3 +25,6 @@ select
   (select string_agg(name, ', ' order by sort) from louvor_members where member_id is null) sem_vinculo;
 alter table public.louvor_members add column if not exists removed_year int;
 alter table public.louvor_members add column if not exists removed_month int;
+
+alter table public.louvor_entries drop constraint if exists louvor_entries_kind_check;
+alter table public.louvor_entries add constraint louvor_entries_kind_check check (kind in ('despesa','oferta','adiantamento'));
