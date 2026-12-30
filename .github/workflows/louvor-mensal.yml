@@ -1,0 +1,14 @@
+name: Louvor mensal
+
+on:
+  schedule:
+    - cron: '0 12 1 * *'
+  workflow_dispatch:
+
+jobs:
+  louvor-mensal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar louvor-monthly
+        run: |
+          curl -X POST https://yzfklvqyveugjlbissmq.supabase.co/functions/v1/louvor-monthly -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" -H "Content-Type: application/json" -d '{}'
