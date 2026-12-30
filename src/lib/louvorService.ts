@@ -2,7 +2,7 @@ import { getSupabase } from './supabase';
 
 export interface LouvorMember { id: string; name: string; function: string; active: boolean; sort: number; member_id?: number | null; email?: string | null; removed_year?: number | null; removed_month?: number | null }
 export interface LouvorMonthly { member_id: string; year: number; month: number; status: 'pago' | 'pendente' | 'adiantamento' }
-export interface LouvorEntry { id: string; year: number; month: number; kind: 'despesa' | 'oferta'; description: string; amount: number }
+export interface LouvorEntry { id: string; year: number; month: number; kind: 'despesa' | 'oferta' | 'adiantamento'; description: string; amount: number }
 export interface LouvorConfra { id: string; year: number; name: string; invited_by: string; kinship: string; set_status: string; out_status: string; nov_status: string; sort: number }
 export interface LouvorEvent { id: string; event_date: string; title: string; category: string; escalados: string[] }
 export interface LouvorConfig { monthlyFee: number; confraFee: number; openingBalance: number; showConfra?: boolean }
@@ -50,6 +50,20 @@ export const louvorService = {
   },
   async reactivateMember(id: string) {
     const { error } = await sb().from('louvor_members').update({ active: true, removed_year: null, removed_month: null }).eq('id', id);
+    if (error) throw new Error(error.message);
+  },
+  async adiantamento(memberId: string, name: string, year: number, currentMonth: number, months: number[], amount: number) {
+    const s = sb();
+    for (const m of months) {
+      const { error } = await s.from('louvor_monthly').upsert(
+        { member_id: memberId, year, month: m, status: 'adiantamento' }, { onConflict: 'member_id,year,month' });
+      if (error) throw new Error(error.message);
+    }
+    const label = months.map((m) => String(m).padStart(2, '0')).join(', ');
+    const { error } = await s.from('louvor_entries').insert({
+      year, month: currentMonth, kind: 'adiantamento',
+      description: `Mensalidade adiantada - ${name} (${label}/${year})`, amount,
+    });
     if (error) throw new Error(error.message);
   },
   async saveEntry(e: Partial<LouvorEntry>) {

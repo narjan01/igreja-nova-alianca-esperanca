@@ -35,6 +35,7 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
   const [attendance, setAttendance] = useState<Record<string, string>>({});
   const [eventForm, setEventForm] = useState<Partial<LouvorEvent> | null>(null);
   const [guestForm, setGuestForm] = useState(false);
+  const [adiantMember, setAdiantMember] = useState<LouvorMember | null>(null);
   const [confraSel, setConfraSel] = useState<Record<string, string[]>>({});
   const pollRef = useRef<number | null>(null);
 
@@ -60,13 +61,13 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
   const monthMembers = useMemo(() => members.filter((m) => monthly.some((x) => x.member_id === m.id && x.month === month)), [members, monthly, month]);
   const paid = monthMembers.filter((m) => statusOf(m.id) === 'pago');
   const adiant = monthMembers.filter((m) => statusOf(m.id) === 'adiantamento');
-  const receitas = paid.length * config.monthlyFee + entries.filter((e) => e.month === month && e.kind === 'oferta').reduce((s, e) => s + Number(e.amount), 0);
+  const receitas = paid.length * config.monthlyFee + entries.filter((e) => e.month === month && (e.kind === 'oferta' || e.kind === 'adiantamento')).reduce((s, e) => s + Number(e.amount), 0);
   const despesas = entries.filter((e) => e.month === month && e.kind === 'despesa').reduce((s, e) => s + Number(e.amount), 0);
   const saldo = useMemo(() => {
     let total = Number(config.openingBalance) || 0;
     for (let m = 1; m <= 12; m++) {
       const p = monthly.filter((x) => x.month === m && x.status === 'pago').length * config.monthlyFee;
-      const o = entries.filter((e) => e.month === m && e.kind === 'oferta').reduce((s, e) => s + Number(e.amount), 0);
+      const o = entries.filter((e) => e.month === m && (e.kind === 'oferta' || e.kind === 'adiantamento')).reduce((s, e) => s + Number(e.amount), 0);
       const d = entries.filter((e) => e.month === m && e.kind === 'despesa').reduce((s, e) => s + Number(e.amount), 0);
       total += p + o - d;
     }
@@ -220,7 +221,7 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
                   {detail === 'receitas' ? (
                     <>
                       {paid.map((m) => <div key={m.id} className="flex justify-between text-sm text-zinc-300 border-b border-zinc-800 pb-1"><span>{m.name}</span><span className="text-emerald-300">{brl(config.monthlyFee)}</span></div>)}
-                      {entries.filter((e) => e.month === month && e.kind === 'oferta').map((e) => (
+                      {entries.filter((e) => e.month === month && (e.kind === 'oferta' || e.kind === 'adiantamento')).map((e) => (
                         <div key={e.id} className="flex justify-between text-sm text-pink-300 font-bold"><span>{e.description}</span><span>{brl(Number(e.amount))}</span></div>
                       ))}
                       {!paid.length && <p className="text-sm text-zinc-400">Nenhuma receita no mês.</p>}
@@ -264,7 +265,7 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
                             <div className="flex gap-1">
                               <button onClick={async () => { if (confirm(`Dar baixa manual para ${m.name}?`)) { await louvorService.setMonthly(m.id, year, month, 'pago'); load(); } }}
                                 className="flex-1 px-2 py-1.5 rounded-lg border border-zinc-600 text-zinc-300 text-[11px] font-bold cursor-pointer">Baixa</button>
-                              <button onClick={async () => { await louvorService.setMonthly(m.id, year, month, 'adiantamento'); load(); }}
+                              <button onClick={() => setAdiantMember(m)}
                                 className="flex-1 px-2 py-1.5 rounded-lg border border-sky-600 text-sky-300 text-[11px] font-bold cursor-pointer">Adiant.</button>
                             </div>
                           )}
@@ -427,6 +428,10 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
         </>
       )}
 
+      {adiantMember && (
+        <AdiantamentoModal member={adiantMember} year={year} month={month} fee={config.monthlyFee}
+          onClose={() => setAdiantMember(null)} onSaved={() => { setAdiantMember(null); load(); }} />
+      )}
       {pix && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="w-full max-w-sm bg-zinc-900 border border-emerald-500/40 rounded-3xl p-6 text-center space-y-3">
@@ -681,6 +686,52 @@ const LinkMember: React.FC<{ member: LouvorMember; onSaved: () => void }> = ({ m
           {o.full_name} <span className="text-zinc-500">{o.email || 'sem e-mail'}</span>
         </button>
       ))}
+    </div>
+  );
+};
+
+
+const AdiantamentoModal: React.FC<{ member: LouvorMember; year: number; month: number; fee: number; onClose: () => void; onSaved: () => void }> =
+({ member, year, month, fee, onClose, onSaved }) => {
+  const options = Array.from({ length: 12 - month + 1 }, (_, i) => month + i);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const suggested = selected.length * fee;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-3">
+      <div className="w-full max-w-md bg-zinc-900 border border-sky-500/40 rounded-3xl p-5 space-y-3 max-h-[92dvh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <h3 className="font-black text-sky-300">Adiantamento — {member.name}</h3>
+          <button onClick={onClose} className="text-zinc-400 cursor-pointer"><X className="w-5 h-5" /></button>
+        </div>
+        <p className="text-xs text-zinc-400">Quantos meses? Selecione de {MONTHS[month - 1]} até Dezembro/{year}. Nos meses escolhidos fica marcado Adiantamento.</p>
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+          {options.map((m) => {
+            const on = selected.includes(m);
+            return (
+              <button key={m} onClick={() => setSelected(on ? selected.filter((x) => x !== m) : [...selected, m].sort((a, b) => a - b))}
+                className={`px-2 py-2.5 rounded-xl text-xs font-black cursor-pointer ${on ? 'bg-sky-500 text-black' : 'bg-zinc-800 text-zinc-200 border border-zinc-700'}`}>
+                {MONTHS[m - 1].slice(0, 3)}/{String(year).slice(2)}
+              </button>
+            );
+          })}
+        </div>
+        <label className="block text-xs font-bold text-zinc-300">Valor que entra na receita de {MONTHS[month - 1]} (R$)
+          <input className={inputCls + ' mt-1'} inputMode="decimal" placeholder={suggested ? suggested.toFixed(2).replace('.', ',') : '0,00'}
+            value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,]/g, ''))} />
+        </label>
+        <p className="text-[11px] text-zinc-500">Entra como Mensalidade adiantada na receita deste mês. Nos outros meses não aparece como receita.</p>
+        <button disabled={busy || !selected.length} onClick={async () => {
+          const value = amount ? parseFloat(amount.replace(',', '.')) : suggested;
+          if (!value) { alert('Informe o valor.'); return; }
+          setBusy(true);
+          try { await louvorService.adiantamento(member.id, member.name, year, month, selected, value); onSaved(); }
+          catch (e) { alert(e instanceof Error ? e.message : 'Erro.'); } finally { setBusy(false); }
+        }} className="w-full px-4 py-3 rounded-xl bg-sky-500 text-black text-sm font-black cursor-pointer disabled:opacity-40">
+          Confirmar adiantamento{selected.length ? ` (${selected.length} ${selected.length === 1 ? 'mês' : 'meses'})` : ''}
+        </button>
+      </div>
     </div>
   );
 };
