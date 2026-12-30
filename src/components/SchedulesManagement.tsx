@@ -19,6 +19,7 @@ import {
   saveCellScheduleAndNotify,
   deleteCellSchedule,
 } from '../lib/schedulesService';
+import { MemberAvatar } from './MemberAvatar';
 
 /** Nome do culto de domingo conforme a semana do mês. */
 function sundayServiceName(date: Date): string {
@@ -368,10 +369,10 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
                           onClick={() => pickPerson(row, member)}
                           className="w-full text-left px-3.5 py-2.5 hover:bg-zinc-800 transition cursor-pointer"
                         >
-                          <span className="block text-sm font-semibold text-white">{member.full_name}</span>
-                          <span className="block text-xs text-zinc-400">
-                            {member.email || 'sem e-mail na base'}
-                          </span>
+                          <span className="flex items-center gap-2.5"><MemberAvatar name={member.full_name} photo={member.photo} size={30} /><span>
+                            <span className="block text-sm font-semibold text-white">{member.full_name}</span>
+                            <span className="block text-xs text-zinc-400">{member.email || 'sem e-mail na base'}</span>
+                          </span></span>
                         </button>
                       </li>
                     ))}

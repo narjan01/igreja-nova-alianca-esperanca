@@ -57,6 +57,7 @@ export interface MemberOption {
   full_name: string;
   email: string | null;
   phone?: string | null;
+  photo?: string | null;
 }
 
 /** Busca pessoas na base de membros (nome), para o seletor da escala. */
@@ -65,7 +66,7 @@ export async function searchMembers(term: string): Promise<MemberOption[]> {
   if (!supabase || term.trim().length < 2) return [];
   const { data, error } = await supabase
     .from('members')
-    .select('id, full_name, email, mobile_phone, phone')
+    .select('id, full_name, email, mobile_phone, phone, photo')
     .ilike('full_name', `%${term.trim()}%`)
     .order('full_name', { ascending: true })
     .limit(12);
@@ -75,6 +76,7 @@ export async function searchMembers(term: string): Promise<MemberOption[]> {
     full_name: String(m.full_name || ''),
     email: (m.email as string) || null,
     phone: (m.mobile_phone as string) || (m.phone as string) || null,
+    photo: (m.photo as string) || null,
   }));
 }
 

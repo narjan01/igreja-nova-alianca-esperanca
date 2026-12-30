@@ -3,6 +3,7 @@ import { ChartColumn, CalendarDays, Users, Plus, Search, Share2, Copy, X, Pencil
 import { consolidationService, Consolidation, ConsolidationAgenda, ConsolidationHistory } from '../lib/consolidationService';
 import { searchMembers, MemberOption } from '../lib/schedulesService';
 import { getSupabase } from '../lib/supabase';
+import { MemberAvatar } from './MemberAvatar';
 
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const inputCls = 'w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 outline-none focus:border-amber-500';
@@ -25,12 +26,15 @@ export const Consolidations: React.FC = () => {
   const [report, setReport] = useState<string | null>(null);
   const [cal, setCal] = useState(() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() + 1 }; });
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [photos, setPhotos] = useState<Record<number, { name: string; photo: string | null }>>({});
 
   const load = async () => {
     setLoading(true); setError(null);
     try {
       const d = await consolidationService.load();
       setItems(d.items); setAgenda(d.agenda); setCells(d.cells);
+      const ids = [...new Set(d.items.flatMap((i) => [...(i.consolidator_member_ids || []), ...(i.integrated_member_ids || [])]))];
+      setPhotos(await consolidationService.memberPhotos(ids));
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao carregar.'); }
     finally { setLoading(false); }
   };
@@ -216,6 +220,13 @@ export const Consolidations: React.FC = () => {
                     {i.photo_url && <img src={i.photo_url} alt="Foto da consolidação" className="w-full h-40 object-cover rounded-xl" />}
                     <h3 className="font-extrabold text-zinc-100 text-lg leading-tight">{i.integrated}</h3>
                     <p className="text-[11px] text-zinc-500">Consolidador: <span className="text-zinc-200 font-bold">{i.consolidator}</span></p>
+                    {!![...(i.integrated_member_ids || []), ...(i.consolidator_member_ids || [])].length && (
+                      <div className="flex -space-x-2">
+                        {[...(i.integrated_member_ids || []), ...(i.consolidator_member_ids || [])].map((id) => photos[id] && (
+                          <MemberAvatar key={id} name={photos[id].name} photo={photos[id].photo} size={34} />
+                        ))}
+                      </div>
+                    )}
                     {i.kind === 'Consolidação' && (
                       <div>
                         <div className="flex justify-between text-[10px] text-zinc-500"><span>Etapa {i.step}/12</span><span>{Math.round(i.step / 12 * 100)}%</span></div>
@@ -388,8 +399,9 @@ const MemberPicker: React.FC<{ label: string; names: string; ids: number[]; onCh
         <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-950">
           {results.map((m) => (
             <button key={m.id} onClick={() => { add(m.full_name, m.id); setQuery(''); setResults([]); }}
-              className="block w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800 cursor-pointer">
-              {m.full_name}{m.email ? <span className="text-[11px] text-zinc-500"> · {m.email}</span> : ''}
+              className="flex items-center gap-2.5 w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800 cursor-pointer">
+              <MemberAvatar name={m.full_name} photo={m.photo} size={30} />
+              <span>{m.full_name}{m.email ? <span className="text-[11px] text-zinc-500"> · {m.email}</span> : ''}</span>
             </button>
           ))}
         </div>

@@ -71,6 +71,13 @@ export const consolidationService = {
     const { error } = await sb().from('consolidation_agenda').delete().eq('id', id);
     if (error) throw new Error(error.message);
   },
+  async memberPhotos(ids: number[]) {
+    if (!ids.length) return {} as Record<number, { name: string; photo: string | null }>;
+    const { data } = await sb().from('members').select('id,full_name,photo').in('id', ids);
+    const map: Record<number, { name: string; photo: string | null }> = {};
+    (data || []).forEach((m: any) => { map[m.id] = { name: m.full_name, photo: m.photo || null }; });
+    return map;
+  },
   async history(consolidationId: string) {
     const { data, error } = await sb().from('consolidation_history')
       .select('*').eq('consolidation_id', consolidationId).order('created_at', { ascending: false });

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Receipt, PartyPopper, CalendarDays, Share2, Copy, CheckCircle2, Plus, Pencil, Trash2, X, Search } from 'lucide-react';
 import { searchMembers, MemberOption } from '../lib/schedulesService';
+import { MemberAvatar } from './MemberAvatar';
 import { louvorService, LouvorMember, LouvorMonthly, LouvorEntry, LouvorConfra, LouvorEvent, LouvorConfig } from '../lib/louvorService';
 import { AuthUser } from '../types';
 
@@ -721,8 +722,9 @@ const LinkMember: React.FC<{ member: LouvorMember; onSaved: () => void }> = ({ m
         <button key={o.id} onClick={async () => {
           await louvorService.saveMember({ id: member.id, member_id: o.id, email: o.email || null });
           alert(`✅ ${member.name} vinculado a ${o.full_name}.`); onSaved();
-        }} className="block w-full text-left text-xs text-zinc-200 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-2 cursor-pointer">
-          {o.full_name} <span className="text-zinc-500">{o.email || 'sem e-mail'}</span>
+        }} className="flex items-center gap-2.5 w-full text-left text-xs text-zinc-200 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-2 cursor-pointer">
+          <MemberAvatar name={o.full_name} photo={o.photo} size={28} />
+          <span>{o.full_name} <span className="text-zinc-500">{o.email || 'sem e-mail'}</span></span>
         </button>
       ))}
     </div>

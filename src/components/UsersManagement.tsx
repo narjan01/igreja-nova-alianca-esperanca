@@ -9,6 +9,7 @@ import {
   updateManagedUser, deleteManagedUser, setManagedUserPassword,
 } from '../lib/usersService';
 import { searchMembers, MemberOption } from '../lib/schedulesService';
+import { MemberAvatar } from './MemberAvatar';
 
 const roleLabel = (role: ManagedRole | null) =>
   ROLE_OPTIONS.find((r) => r.value === role)?.label ?? 'Sem cargo';
@@ -151,8 +152,10 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
                     }}
                     className="w-full text-left px-3.5 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800"
                   >
-                    {m.full_name}
-                    {m.email && <span className="block text-[11px] text-zinc-500">{m.email}</span>}
+                    <span className="flex items-center gap-2.5"><MemberAvatar name={m.full_name} photo={m.photo} size={30} /><span>
+                      {m.full_name}
+                      {m.email && <span className="block text-[11px] text-zinc-500">{m.email}</span>}
+                    </span></span>
                   </button>
                 ))}
               </div>
