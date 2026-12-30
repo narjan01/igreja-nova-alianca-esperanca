@@ -222,8 +222,14 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
                     <>
                       {paid.map((m) => <div key={m.id} className="flex justify-between text-sm text-zinc-300 border-b border-zinc-800 pb-1"><span>{m.name}</span><span className="text-emerald-300">{brl(config.monthlyFee)}</span></div>)}
                       {entries.filter((e) => e.month === month && (e.kind === 'oferta' || e.kind === 'adiantamento')).map((e) => (
-                        <div key={e.id} className="flex justify-between text-sm text-pink-300 font-bold"><span>{e.description}</span><span>{brl(Number(e.amount))}</span></div>
+                        <div key={e.id} className="flex justify-between text-sm text-pink-300 font-bold">
+                          <span>{e.description}</span>
+                          <span className="flex items-center gap-2">{brl(Number(e.amount))}
+                            {isAdmin && <button className="text-rose-400 cursor-pointer" onClick={async () => { if (confirm('Excluir este lançamento de receita?')) { await louvorService.deleteEntry(e.id); load(); } }}><Trash2 className="w-3.5 h-3.5" /></button>}
+                          </span>
+                        </div>
                       ))}
+                      {isAdmin && <EntryForm month={month} year={year} onSaved={load} />}
                       {!paid.length && <p className="text-sm text-zinc-400">Nenhuma receita no mês.</p>}
                     </>
                   ) : (
@@ -743,8 +749,8 @@ const AdiantamentoModal: React.FC<{ member: LouvorMember; year: number; month: n
         </label>
         <p className="text-[11px] text-zinc-500">Entra como Mensalidade adiantada na receita deste mês. Nos outros meses não aparece como receita.</p>
         <button disabled={busy || !selected.length} onClick={async () => {
-          const value = amount ? parseFloat(amount.replace(',', '.')) : suggested;
-          if (!value) { alert('Informe o valor.'); return; }
+          const value = amount !== '' ? parseFloat(amount.replace(',', '.')) : suggested;
+          if (Number.isNaN(value) || value < 0) { alert('Informe um valor válido (pode ser 0).'); return; }
           setBusy(true);
           try { await louvorService.adiantamento(member.id, member.name, year, month, selected, value); onSaved(); }
           catch (e) { alert(e instanceof Error ? e.message : 'Erro.'); } finally { setBusy(false); }
