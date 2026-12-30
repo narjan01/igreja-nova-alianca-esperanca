@@ -3,6 +3,7 @@ name: Louvor mensal
 on:
   schedule:
     - cron: '0 12 1 * *'
+    - cron: '0 12 2-31 * *'
   workflow_dispatch:
 
 jobs:
@@ -10,5 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Chamar louvor-monthly
+        if: github.event.schedule == '0 12 1 * *'
         run: |
           curl -X POST https://yzfklvqyveugjlbissmq.supabase.co/functions/v1/louvor-monthly -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" -H "Content-Type: application/json" -d '{}'
+      - name: Lembrete louvor-monthly
+        if: github.event.schedule != '0 12 1 * *'
+        run: |
+          curl -X POST https://yzfklvqyveugjlbissmq.supabase.co/functions/v1/louvor-monthly -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" -H "Content-Type: application/json" -d '{"mode":"reminder"}'
