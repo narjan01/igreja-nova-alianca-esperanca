@@ -97,6 +97,27 @@ export class AuthService {
     return data;
   }
 
+  static async sendEmailCode(email: string) {
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, message: 'Serviço não configurado.' };
+    const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } });
+    return error
+      ? { success: false, message: 'Não foi possível enviar o código. Tente novamente em alguns minutos.' }
+      : { success: true, message: 'Enviamos um código para o seu e-mail.' };
+  }
+
+  static async verifyEmailCode(email: string, code: string): Promise<{ success: boolean; user?: AuthUser; message?: string }> {
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, message: 'Serviço não configurado.' };
+    const { data, error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' });
+    if (error || !data.user) return { success: false, message: 'Código incorreto ou expirado.' };
+    let user = await this.fetchProfile(data.user.id);
+    if (!user) { await this.firstAccess('ensure_profile'); user = await this.fetchProfile(data.user.id); }
+    if (!user) return { success: false, message: 'Não foi possível liberar seu acesso. Fale com o administrador.' };
+    purgeLegacyLocalData();
+    return { success: true, user };
+  }
+
   static async loginWithGoogle(): Promise<{ success: boolean; message?: string }> {
     const supabase = getSupabase();
     if (!supabase) return { success: false, message: 'Serviço não configurado.' };
