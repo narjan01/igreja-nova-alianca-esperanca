@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChartColumn, CalendarDays, Users, Plus, Search, Share2, Copy, X, Pencil, Trash2, History } from 'lucide-react';
 import { consolidationService, Consolidation, ConsolidationAgenda, ConsolidationHistory } from '../lib/consolidationService';
-import { searchMembers, MemberOption } from '../lib/schedulesService';
 import { getSupabase } from '../lib/supabase';
 import { MemberAvatar } from './MemberAvatar';
 
@@ -10,7 +9,8 @@ const inputCls = 'w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-7
 const fmt = (d: string | null) => d ? d.split('-').reverse().join('/') : '-';
 const networkLabel = (c: string) => c === 'Adultos' ? 'Rede Ekballo' : c;
 
-export const Consolidations: React.FC = () => {
+export const Consolidations: React.FC<{ currentUser: { role: string; email: string; name: string } }> = ({ currentUser }) => {
+  const isMemberOnly = !['admin','pastor','supervisor','leader'].includes(currentUser.role);
   const [tab, setTab] = useState<'geral' | 'agenda' | 'cadastros'>('geral');
   const [items, setItems] = useState<Consolidation[]>([]);
   const [agenda, setAgenda] = useState<ConsolidationAgenda[]>([]);
@@ -27,6 +27,8 @@ export const Consolidations: React.FC = () => {
   const [cal, setCal] = useState(() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() + 1 }; });
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [photos, setPhotos] = useState<Record<number, { name: string; photo: string | null }>>({});
+  const [me, setMe] = useState<{ id: number; full_name: string; photo: string | null } | null>(null);
+  const [cellMembers, setCellMembers] = useState<{ id: number; full_name: string; email: string | null; photo: string | null }[]>([]);
 
   const load = async () => {
     setLoading(true); setError(null);
@@ -38,7 +40,8 @@ export const Consolidations: React.FC = () => {
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao carregar.'); }
     finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); consolidationService.myMember(currentUser.email).then(setMe).catch(() => {}); }, []);
+  useEffect(() => { if (form?.cell_id) consolidationService.cellMembers(form.cell_id).then(setCellMembers).catch(() => setCellMembers([])); }, [form?.cell_id]);
 
   const visibleCells = useMemo(() => {
     const ids = new Set(items.map((i) => i.cell_id));
@@ -57,7 +60,10 @@ export const Consolidations: React.FC = () => {
 
   const openNew = () => setForm({
     cell_id: visibleCells[0]?.id, cell_name: visibleCells[0]?.name || '',
-    kind: 'Consolidação', step: 1, consolidator: '', integrated: '',
+    kind: 'Consolidação', step: 1,
+    consolidator: isMemberOnly && me ? me.full_name : '',
+    consolidator_member_ids: isMemberOnly && me ? [me.id] : [],
+    integrated: '', integrated_member_ids: [],
     record_date: new Date().toISOString().slice(0, 10),
   });
 
@@ -69,7 +75,7 @@ export const Consolidations: React.FC = () => {
     [...grouped.keys()].sort().forEach((cell) => {
       txt += `*📍 Célula ${cell}*\n`;
       grouped.get(cell)!.sort((a, b) => a.integrated.localeCompare(b.integrated)).forEach((i) => {
-        txt += `👤 Integrado: ${i.integrated}\n🤝 Consolidador: ${i.consolidator}\n📈 Etapa: ${i.step}/12\n\n`;
+        txt += `👤 Integrado: ${i.integrated}\n🤝 ${i.kind === 'Acolhimento' ? 'Acolhedor' : 'Consolidador'}: ${i.consolidator}\n📈 Etapa: ${i.step}/12\n\n`;
       });
     });
     return list.length ? txt : 'Nenhum processo de consolidação encontrado.';
@@ -178,7 +184,7 @@ export const Consolidations: React.FC = () => {
                     <div key={a.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-center gap-3">
                       <div className="flex-1">
                         <p className="font-bold text-zinc-100">{a.integrated}</p>
-                        <p className="text-[11px] text-zinc-500">Consolidador: {a.consolidator} · {a.cell_name} · Etapa {a.step}</p>
+                        <p className="text-[11px] text-zinc-500">Acolhedor/Consolidador: {a.consolidator} · {a.cell_name} · Etapa {a.step}</p>
                       </div>
                       <button onClick={() => setAgendaForm(a)} className="text-sky-300 cursor-pointer"><Pencil className="w-4 h-4" /></button>
                       <button onClick={async () => { if (confirm('Excluir este encontro da agenda?')) { await consolidationService.removeAgenda(a.id); load(); } }} className="text-rose-400 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
@@ -194,7 +200,7 @@ export const Consolidations: React.FC = () => {
             <div className="space-y-4">
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-3 text-zinc-500" />
-                <input className={inputCls + ' pl-9'} placeholder="Buscar integrado ou consolidador..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input className={inputCls + ' pl-9'} placeholder="Buscar integrado ou acolhedor..." value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <select className={inputCls} value={cellFilter} onChange={(e) => setCellFilter(e.target.value)}>
@@ -219,7 +225,7 @@ export const Consolidations: React.FC = () => {
                     </div>
                     {i.photo_url && <img src={i.photo_url} alt="Foto da consolidação" className="w-full h-40 object-cover rounded-xl" />}
                     <h3 className="font-extrabold text-zinc-100 text-lg leading-tight">{i.integrated}</h3>
-                    <p className="text-[11px] text-zinc-500">Consolidador: <span className="text-zinc-200 font-bold">{i.consolidator}</span></p>
+                    <p className="text-[11px] text-zinc-500">{i.kind === 'Acolhimento' ? 'Acolhedor' : 'Consolidador'}: <span className="text-zinc-200 font-bold">{i.consolidator}</span></p>
                     {!![...(i.integrated_member_ids || []), ...(i.consolidator_member_ids || [])].length && (
                       <div className="flex -space-x-2">
                         {[...(i.integrated_member_ids || []), ...(i.consolidator_member_ids || [])].map((id) => photos[id] && (
@@ -270,10 +276,10 @@ export const Consolidations: React.FC = () => {
                 onChange={(e) => setForm({ ...form, step: Math.max(0, Math.min(12, Number(e.target.value))) })} />
             </label>
           </div>
-          <MemberPicker label="Consolidador(es) / Responsável" names={form.consolidator || ''} ids={form.consolidator_member_ids || []}
-            onChange={(names, ids) => setForm({ ...form, consolidator: names, consolidator_member_ids: ids })} />
+          <MemberPicker label={form.kind === 'Acolhimento' ? 'Acolhedor(es) / Responsável' : 'Consolidador(es) / Responsável'} names={form.consolidator || ''} ids={form.consolidator_member_ids || []}
+            options={cellMembers} lockedId={isMemberOnly ? me?.id : undefined} onChange={(names, ids) => setForm({ ...form, consolidator: names, consolidator_member_ids: ids })} />
           <MemberPicker label="Consolidado(s) / Integrado(s)" names={form.integrated || ''} ids={form.integrated_member_ids || []}
-            onChange={(names, ids) => setForm({ ...form, integrated: names, integrated_member_ids: ids })} />
+            options={cellMembers} onChange={(names, ids) => setForm({ ...form, integrated: names, integrated_member_ids: ids })} />
           <div>
             <span className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">Foto da consolidação</span>
             {form.photo_url && <img src={form.photo_url} alt="Foto" className="w-full h-36 object-cover rounded-xl mb-2" />}
@@ -294,6 +300,7 @@ export const Consolidations: React.FC = () => {
           </label>
           <button onClick={async () => {
             if (!form.integrated?.trim() || !form.cell_id) { alert('Preencha célula e integrado.'); return; }
+            if (isMemberOnly && (!me || !(form.consolidator_member_ids || []).includes(me.id))) { alert(form.kind === 'Acolhimento' ? 'Você precisa ser um dos acolhedores.' : 'Você precisa ser um dos consolidadores.'); return; }
             try { await consolidationService.save(form); setForm(null); load(); }
             catch (e) { alert(e instanceof Error ? e.message : 'Erro ao salvar.'); }
           }} className="w-full px-4 py-3 rounded-xl bg-amber-500 text-black text-sm font-black cursor-pointer">Salvar Registro</button>
@@ -305,7 +312,7 @@ export const Consolidations: React.FC = () => {
           <label className="block text-[11px] font-bold text-zinc-400 uppercase">Integrado
             <input className={inputCls + ' mt-1'} value={agendaForm.integrated || ''} onChange={(e) => setAgendaForm({ ...agendaForm, integrated: e.target.value })} />
           </label>
-          <label className="block text-[11px] font-bold text-zinc-400 uppercase">Consolidador
+          <label className="block text-[11px] font-bold text-zinc-400 uppercase">Acolhedor/Consolidador
             <input className={inputCls + ' mt-1'} value={agendaForm.consolidator || ''} onChange={(e) => setAgendaForm({ ...agendaForm, consolidator: e.target.value })} />
           </label>
           <div className="grid grid-cols-2 gap-3">
@@ -370,10 +377,12 @@ const Modal: React.FC<{ title: string; onClose: () => void; children: React.Reac
 );
 
 
-const MemberPicker: React.FC<{ label: string; names: string; ids: number[]; onChange: (names: string, ids: number[]) => void }> =
-({ label, names, ids, onChange }) => {
+const MemberPicker: React.FC<{ label: string; names: string; ids: number[]; options: { id: number; full_name: string; email: string | null; photo: string | null }[]; lockedId?: number; onChange: (names: string, ids: number[]) => void }> =
+({ label, names, ids, options, lockedId, onChange }) => {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<MemberOption[]>([]);
+  const results = query.trim().length >= 2
+    ? options.filter((m) => m.full_name.toLowerCase().includes(query.toLowerCase()))
+    : options;
   const [manual, setManual] = useState('');
   const list = names ? names.split(/\s+e\s+|\s*\/\s*/).map((n) => n.trim()).filter(Boolean) : [];
   const add = (name: string, id?: number) => {
@@ -391,14 +400,15 @@ const MemberPicker: React.FC<{ label: string; names: string; ids: number[]; onCh
             <button onClick={() => remove(n)} className="cursor-pointer"><X className="w-3 h-3" /></button>
           </span>
         ))}
-        {!list.length && <span className="text-[11px] text-zinc-500">Ninguém ainda — busque na base ou digite.</span>}
+        {!list.length && <span className="text-[11px] text-zinc-500">Ninguém ainda — escolha um membro da célula ou digite.</span>}
+        {!options.length && <span className="text-[11px] text-zinc-500">Sem membros vinculados nesta célula.</span>}
       </div>
-      <input className={inputCls} placeholder="Buscar na base de membros..." value={query}
-        onChange={async (e) => { setQuery(e.target.value); setResults(e.target.value.trim().length >= 2 ? await searchMembers(e.target.value) : []); }} />
+      <input className={inputCls} placeholder="Buscar membro da célula..." value={query}
+        onChange={(e) => setQuery(e.target.value)} />
       {!!results.length && (
         <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-950">
           {results.map((m) => (
-            <button key={m.id} onClick={() => { add(m.full_name, m.id); setQuery(''); setResults([]); }}
+            <button key={m.id} onClick={() => { add(m.full_name, m.id); setQuery(''); }}
               className="flex items-center gap-2.5 w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800 cursor-pointer">
               <MemberAvatar name={m.full_name} photo={m.photo} size={30} />
               <span>{m.full_name}{m.email ? <span className="text-[11px] text-zinc-500"> · {m.email}</span> : ''}</span>
