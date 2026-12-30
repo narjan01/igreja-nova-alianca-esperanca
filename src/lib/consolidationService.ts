@@ -3,6 +3,7 @@ import { getSupabase } from './supabase';
 export interface Consolidation {
   id: string; cell_id: number; cell_name: string; kind: string;
   consolidator: string; integrated: string; step: number; record_date: string | null;
+  consolidator_member_ids?: number[]; integrated_member_ids?: number[]; photo_url?: string | null;
 }
 export interface ConsolidationAgenda {
   id: string; consolidation_id: string | null; cell_id: number; cell_name: string;
