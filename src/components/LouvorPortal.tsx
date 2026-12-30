@@ -259,6 +259,7 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
                   const st = statusOf(m.id);
                   return (
                     <div key={m.id} className="flex items-center gap-3 p-3.5">
+                      <MemberAvatar name={m.name} photo={m.photo} size={44} />
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-zinc-100 truncate">{m.name}</p>
                         <p className="text-[11px] text-zinc-500">{m.function}</p>
@@ -321,7 +322,10 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
                   return (
                     <div key={c.id} className="flex items-center gap-3 p-3.5">
                       <div className="flex-1 min-w-0">
-                        <p className="font-bold text-zinc-100 truncate">{c.name}</p>
+                        <div className="flex items-center gap-2.5">
+                          <MemberAvatar name={c.name} photo={members.find((m) => m.name.toLowerCase() === c.name.toLowerCase())?.photo} size={36} />
+                          <p className="font-bold text-zinc-100 truncate">{c.name}</p>
+                        </div>
                         {c.invited_by && <p className="text-[11px] text-amber-300">👤 Convidado por {c.invited_by} ({c.kinship})</p>}
                         <div className="flex gap-1.5 mt-1.5 flex-wrap">
                           {cols.map(([k, text], idx) => {
@@ -581,7 +585,7 @@ const EventForm: React.FC<{ form: Partial<LouvorEvent>; setForm: (f: Partial<Lou
                   ...form,
                   escalados: e.target.checked ? [...(form.escalados || []), m.name] : (form.escalados || []).filter((n) => n !== m.name),
                 })} />
-                {m.name}
+                <MemberAvatar name={m.name} photo={m.photo} size={26} /> {m.name}
               </label>
             );
           })}
