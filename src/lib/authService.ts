@@ -39,6 +39,7 @@ interface AppProfileRow {
   is_louvor_member: boolean | null;
   is_tesoureiro: boolean | null;
   is_kids_team_member: boolean | null;
+  is_louvor_admin: boolean | null;
 }
 
 const profileToAuthUser = (row: AppProfileRow): AuthUser => ({
@@ -52,6 +53,7 @@ const profileToAuthUser = (row: AppProfileRow): AuthUser => ({
   isLouvorMember: Boolean(row.is_louvor_member),
   isTesoureiro: Boolean(row.is_tesoureiro),
   isKidsTeam: Boolean(row.is_kids_team_member),
+  isLouvorAdmin: Boolean(row.is_louvor_admin),
 });
 
 export class AuthService {
@@ -61,7 +63,7 @@ export class AuthService {
 
     const { data, error } = await supabase
       .from('app_profiles')
-      .select('id, username, name, email, role, network, supervisor_name, is_louvor_member, is_tesoureiro, is_kids_team_member')
+      .select('id, username, name, email, role, network, supervisor_name, is_louvor_member, is_tesoureiro, is_kids_team_member, is_louvor_admin')
       .eq('id', userId)
       .single();
 

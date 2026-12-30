@@ -381,6 +381,25 @@ export const UsersManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUs
                       <Baby className="w-3.5 h-3.5 text-amber-400" /> Kids
                     </span>
                   </label>
+
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(user.is_louvor_admin)}
+                      disabled={busyId === user.id}
+                      onChange={(e) => act(
+                        user.id,
+                        () => updateManagedUser(user.id, { is_louvor_admin: e.target.checked }),
+                        e.target.checked
+                          ? `${user.name || user.email} agora é Administrador do Louvor (edita o Portal).`
+                          : `${user.name || user.email} não é mais Administrador do Louvor.`,
+                      )}
+                      className="w-4 h-4 accent-pink-500"
+                    />
+                    <span className="text-xs text-zinc-300 flex items-center gap-1">
+                      <Music className="w-3.5 h-3.5 text-pink-400" /> Admin Louvor
+                    </span>
+                  </label>
                 </div>
               </div>
             ))}

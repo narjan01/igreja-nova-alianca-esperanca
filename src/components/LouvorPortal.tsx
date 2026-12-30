@@ -11,7 +11,7 @@ const CATEGORIES = ['Reunião Geral','Reunião','Ensaio','Comunhão','Culto','Co
 interface PixState { qr: string; code: string; paymentId: number; check: Record<string, unknown>; name: string }
 
 export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser }) => {
-  const isAdmin = currentUser.role === 'admin' || currentUser.role === 'pastor';
+  const isAdmin = currentUser.role === 'admin' || currentUser.role === 'pastor' || Boolean(currentUser.isLouvorAdmin);
   const now = new Date();
   const [tab, setTab] = useState<'recibo' | 'confra' | 'agenda'>('recibo');
   const [year, setYear] = useState(2026);
@@ -294,7 +294,7 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
                   <Search className="w-4 h-4 absolute left-3 top-3 text-zinc-500" />
                   <input className={inputCls + ' pl-9'} placeholder="Filtrar participante..." value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
-                <button onClick={() => setGuestForm(!guestForm)} className="px-3 py-2.5 rounded-xl bg-amber-500 text-black text-xs font-black cursor-pointer">+ Convidado</button>
+                {isAdmin && <button onClick={() => setGuestForm(!guestForm)} className="px-3 py-2.5 rounded-xl bg-amber-500 text-black text-xs font-black cursor-pointer">+ Convidado</button>}
               </div>
               {guestForm && <GuestForm confra={confra} year={year} onSaved={() => { setGuestForm(false); load(); }} />}
               <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800">

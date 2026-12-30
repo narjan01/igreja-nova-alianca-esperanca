@@ -1,4 +1,14 @@
 -- Portal do Louvor (réplica Sheets+Apps Script) — dados reais no Supabase
+-- Acesso pelo cadastro geral do site: membro do louvor visualiza e paga;
+-- só administrador do louvor (flag) ou admin/pastor do site edita.
+alter table public.app_profiles add column if not exists is_louvor_admin boolean not null default false;
+create or replace function public.is_louvor_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin_or_pastor() or exists (
+    select 1 from public.app_profiles
+    where lower(email) = public.current_app_email() and is_louvor_admin
+  );
+$$;
 create or replace function public.is_louvor_team() returns boolean
 language sql stable security definer set search_path = public as $$
   select public.is_admin_or_pastor() or exists (
@@ -77,29 +87,29 @@ alter table public.louvor_settings enable row level security;
 drop policy if exists louvor_read on public.louvor_members;
 create policy louvor_read on public.louvor_members for select using (public.is_louvor_team());
 drop policy if exists louvor_write on public.louvor_members;
-create policy louvor_write on public.louvor_members for all using (public.is_admin_or_pastor()) with check (public.is_admin_or_pastor());
+create policy louvor_write on public.louvor_members for all using (public.is_louvor_admin()) with check (public.is_louvor_admin());
 drop policy if exists louvor_read on public.louvor_monthly;
 create policy louvor_read on public.louvor_monthly for select using (public.is_louvor_team());
 drop policy if exists louvor_write on public.louvor_monthly;
-create policy louvor_write on public.louvor_monthly for all using (public.is_admin_or_pastor()) with check (public.is_admin_or_pastor());
+create policy louvor_write on public.louvor_monthly for all using (public.is_louvor_admin()) with check (public.is_louvor_admin());
 drop policy if exists louvor_read on public.louvor_entries;
 create policy louvor_read on public.louvor_entries for select using (public.is_louvor_team());
 drop policy if exists louvor_write on public.louvor_entries;
-create policy louvor_write on public.louvor_entries for all using (public.is_admin_or_pastor()) with check (public.is_admin_or_pastor());
+create policy louvor_write on public.louvor_entries for all using (public.is_louvor_admin()) with check (public.is_louvor_admin());
 drop policy if exists louvor_read on public.louvor_confra;
 create policy louvor_read on public.louvor_confra for select using (public.is_louvor_team());
 drop policy if exists louvor_write on public.louvor_confra;
-create policy louvor_write on public.louvor_confra for all using (public.is_louvor_team()) with check (public.is_louvor_team());
+create policy louvor_write on public.louvor_confra for all using (public.is_louvor_admin()) with check (public.is_louvor_admin());
 drop policy if exists louvor_read on public.louvor_events;
 create policy louvor_read on public.louvor_events for select using (public.is_louvor_team());
 drop policy if exists louvor_write on public.louvor_events;
-create policy louvor_write on public.louvor_events for all using (public.is_admin_or_pastor()) with check (public.is_admin_or_pastor());
+create policy louvor_write on public.louvor_events for all using (public.is_louvor_admin()) with check (public.is_louvor_admin());
 drop policy if exists louvor_read on public.louvor_attendance;
 create policy louvor_read on public.louvor_attendance for select using (public.is_louvor_team());
 drop policy if exists louvor_write on public.louvor_attendance;
-create policy louvor_write on public.louvor_attendance for all using (public.is_admin_or_pastor()) with check (public.is_admin_or_pastor());
+create policy louvor_write on public.louvor_attendance for all using (public.is_louvor_admin()) with check (public.is_louvor_admin());
 drop policy if exists louvor_read on public.louvor_settings;
 create policy louvor_read on public.louvor_settings for select using (public.is_louvor_team());
 drop policy if exists louvor_write on public.louvor_settings;
-create policy louvor_write on public.louvor_settings for all using (public.is_admin_or_pastor()) with check (public.is_admin_or_pastor());
+create policy louvor_write on public.louvor_settings for all using (public.is_louvor_admin()) with check (public.is_louvor_admin());
 notify pgrst, 'reload schema';
