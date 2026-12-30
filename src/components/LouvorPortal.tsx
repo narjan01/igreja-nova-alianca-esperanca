@@ -274,6 +274,12 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
                         <button onClick={async () => { await louvorService.setMonthly(m.id, year, month, 'pendente'); load(); }}
                           className="text-[11px] text-zinc-500 underline cursor-pointer">desfazer</button>
                       )}
+                      {isAdmin && m.active && (
+                        <button title="Remover do ministério" onClick={async () => {
+                          if (!confirm(`Remover ${m.name} do ministério? Continua aparecendo em ${MONTHS[month - 1]}/${year}, mas não passa para os meses seguintes.`)) return;
+                          await louvorService.removeMember(m.id, year, month); load();
+                        }} className="text-rose-400 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                      )}
                     </div>
                   );
                 })}
@@ -638,6 +644,17 @@ const AdminLouvor: React.FC<{ members: LouvorMember[]; month: number; year: numb
               className="px-3 py-2 rounded-lg bg-pink-600 text-white text-xs font-black cursor-pointer">Salvar e-mail</button>
           </>
         )}
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-bold text-zinc-300">Removidos do ministério ({members.filter((m) => !m.active).length})</p>
+        {members.filter((m) => !m.active).map((m) => (
+          <div key={m.id} className="flex items-center gap-2 text-sm text-zinc-300">
+            <span className="flex-1">{m.name} <span className="text-[11px] text-zinc-500">removido em {m.removed_month ? `${MONTHS[m.removed_month - 1]}/${m.removed_year}` : ''}</span></span>
+            <button onClick={async () => { await louvorService.reactivateMember(m.id); onSaved(); }}
+              className="px-2.5 py-1.5 rounded-lg border border-emerald-500 text-emerald-300 text-[11px] font-bold cursor-pointer">Reativar</button>
+          </div>
+        ))}
+        {!members.some((m) => !m.active) && <p className="text-[11px] text-zinc-500">Ninguém removido.</p>}
       </div>
       <div className="space-y-2">
         <p className="text-xs font-bold text-zinc-300">Sem vínculo com cadastro ({unlinked.length})</p>

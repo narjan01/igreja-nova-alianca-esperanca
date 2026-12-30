@@ -23,3 +23,5 @@ select
   (select count(*) from louvor_members where member_id is not null) vinculados,
   (select count(*) from louvor_members where email is not null and email <> '') com_email,
   (select string_agg(name, ', ' order by sort) from louvor_members where member_id is null) sem_vinculo;
+alter table public.louvor_members add column if not exists removed_year int;
+alter table public.louvor_members add column if not exists removed_month int;
