@@ -23,7 +23,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [mode, setMode] = useState<'login' | 'visitor' | 'member' | 'first'>('login');
+  const [mode, setMode] = useState<'login' | 'visitor' | 'member' | 'first' | 'code'>('login');
   const [code, setCode] = useState('');
   const [newPass, setNewPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
@@ -149,6 +149,28 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
                 className="w-full text-center text-xs font-semibold text-zinc-400 cursor-pointer">Voltar ao login</button>
             </form>
           )}
+          {mode === 'code' && (
+            <form className="space-y-4" onSubmit={async (e) => {
+              e.preventDefault(); setError(null); setLoading(true);
+              const r = await AuthService.verifyEmailCode(identifier, code);
+              setLoading(false);
+              if (r.success && r.user) onLoginSuccess(r.user);
+              else setError(r.message || 'Código incorreto ou expirado.');
+            }}>
+              <h2 className="text-lg font-black text-white text-center">Entrar com código</h2>
+              <p className="text-xs text-zinc-400 text-center">Informe o código enviado para <b>{identifier}</b>.</p>
+              <input required inputMode="numeric" maxLength={6} placeholder="Código de 6 dígitos" value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                className="w-full bg-zinc-950 border border-zinc-800 text-white rounded-2xl px-4 py-3 text-center text-lg tracking-[6px] focus:outline-none focus:border-blue-500" />
+              <button disabled={loading} className="w-full py-3.5 rounded-2xl bg-blue-600 text-white text-sm font-bold cursor-pointer disabled:opacity-50">
+                {loading ? 'Entrando...' : 'Entrar'}
+              </button>
+              <button type="button" onClick={async () => { const r = await AuthService.sendEmailCode(identifier); setNotice(r.message); }}
+                className="w-full text-center text-xs font-semibold text-sky-400 cursor-pointer">Reenviar código</button>
+              <button type="button" onClick={() => setMode('login')}
+                className="w-full text-center text-xs font-semibold text-zinc-400 cursor-pointer">Voltar ao login</button>
+            </form>
+          )}
           {mode === 'visitor' && <VisitorSignupForm onBack={() => setMode('login')} />}
           {mode === 'member' && <MemberSignupForm onBack={() => setMode('login')} />}
 
@@ -238,6 +260,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
               {notice && (
                 <p className="text-xs text-emerald-300 bg-emerald-950/50 border border-emerald-500/30 rounded-xl px-3 py-2.5 text-center">{notice}</p>
               )}
+              <button type="button" onClick={async () => {
+                  setError(null); setNotice(null);
+                  if (!identifier.includes('@')) { setError('Informe seu e-mail acima para receber o código.'); return; }
+                  setLoading(true);
+                  const r = await AuthService.sendEmailCode(identifier);
+                  setLoading(false);
+                  if (r.success) { setMode('code'); setNotice(r.message); } else setError(r.message);
+                }}
+                className="w-full py-3 rounded-2xl border border-sky-500 text-sky-300 text-sm font-black transition cursor-pointer">
+                Entrar com código no e-mail
+              </button>
               <button type="button" onClick={async () => {
                   const r = await AuthService.loginWithGoogle();
                   if (!r.success) setError(r.message || 'Login com Google indisponível.');
