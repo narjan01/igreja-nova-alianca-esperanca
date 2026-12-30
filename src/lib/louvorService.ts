@@ -1,6 +1,6 @@
 import { getSupabase } from './supabase';
 
-export interface LouvorMember { id: string; name: string; function: string; active: boolean; sort: number }
+export interface LouvorMember { id: string; name: string; function: string; active: boolean; sort: number; member_id?: number | null; email?: string | null }
 export interface LouvorMonthly { member_id: string; year: number; month: number; status: 'pago' | 'pendente' | 'adiantamento' }
 export interface LouvorEntry { id: string; year: number; month: number; kind: 'despesa' | 'oferta'; description: string; amount: number }
 export interface LouvorConfra { id: string; year: number; name: string; invited_by: string; kinship: string; set_status: string; out_status: string; nov_status: string; sort: number }
@@ -77,6 +77,20 @@ export const louvorService = {
   async saveConfig(config: LouvorConfig) {
     const { error } = await sb().from('louvor_settings').upsert({ key: 'config', value: config });
     if (error) throw new Error(error.message);
+  },
+  async template() {
+    const { data } = await sb().from('louvor_settings').select('value').eq('key', 'email_template').maybeSingle();
+    return (data?.value || { subject: '', body: '' }) as { subject: string; body: string };
+  },
+  async saveTemplate(t: { subject: string; body: string }) {
+    const { error } = await sb().from('louvor_settings').upsert({ key: 'email_template', value: t });
+    if (error) throw new Error(error.message);
+  },
+  async rollover(year: number, month: number, sendEmail: boolean) {
+    const { data, error } = await sb().functions.invoke('louvor-monthly', { body: { year, month, send_email: sendEmail } });
+    if (error) throw new Error(error.message);
+    if (data?.error) throw new Error(data.error);
+    return data;
   },
   async pix(body: Record<string, unknown>) {
     const { data, error } = await sb().functions.invoke('louvor-pix', { body });

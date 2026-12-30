@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Receipt, PartyPopper, CalendarDays, Share2, Copy, CheckCircle2, Plus, Pencil, Trash2, X, Search } from 'lucide-react';
+import { searchMembers, MemberOption } from '../lib/schedulesService';
 import { louvorService, LouvorMember, LouvorMonthly, LouvorEntry, LouvorConfra, LouvorEvent, LouvorConfig } from '../lib/louvorService';
 import { AuthUser } from '../types';
 
@@ -278,6 +279,7 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
                 })}
                 {!monthMembers.length && <p className="p-4 text-sm text-zinc-400">Nenhum membro neste mês ainda.</p>}
               </div>
+              {isAdmin && <AdminLouvor members={members} month={month} year={year} onSaved={load} />}
               {isAdmin && <MemberForm month={month} year={year} onSaved={load} />}
             </div>
           )}
@@ -563,6 +565,87 @@ const EventForm: React.FC<{ form: Partial<LouvorEvent>; setForm: (f: Partial<Lou
         }} className="flex-1 px-4 py-2.5 rounded-xl bg-pink-600 text-white text-sm font-black cursor-pointer">💾 Salvar Evento</button>
         <button onClick={() => setForm(null)} className="px-4 py-2.5 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold cursor-pointer">Cancelar</button>
       </div>
+    </div>
+  );
+};
+
+
+const AdminLouvor: React.FC<{ members: LouvorMember[]; month: number; year: number; onSaved: () => void }> = ({ members, month, year, onSaved }) => {
+  const [open, setOpen] = useState(false);
+  const [tpl, setTpl] = useState<{ subject: string; body: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const unlinked = members.filter((m) => !m.member_id);
+  useEffect(() => { if (open && !tpl) louvorService.template().then(setTpl).catch(() => setTpl({ subject: '', body: '' })); }, [open]);
+  if (!open) return (
+    <button onClick={() => setOpen(true)} className="text-xs font-bold text-pink-300 cursor-pointer">
+      ⚙️ Administração do Louvor{unlinked.length ? ` (${unlinked.length} sem vínculo)` : ''}
+    </button>
+  );
+  const next = month === 12 ? { m: 1, y: year + 1 } : { m: month + 1, y: year };
+  return (
+    <div className="bg-zinc-900 border border-pink-500/40 rounded-2xl p-4 space-y-4">
+      <div className="flex items-center justify-between">
+        <h4 className="font-black text-pink-300 text-sm">Administração do Louvor</h4>
+        <button onClick={() => setOpen(false)} className="text-zinc-400 cursor-pointer"><X className="w-4 h-4" /></button>
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-bold text-zinc-300">Virada de mês</p>
+        <p className="text-[11px] text-zinc-500">Todos os membros ativos passam para o mês seguinte como pendentes. No dia 1º isso acontece sozinho, com o e-mail da taxa.</p>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={busy} onClick={async () => {
+            setBusy(true);
+            try { const d = await louvorService.rollover(next.y, next.m, false); alert(`✅ ${d.membros} membros passaram para ${MONTHS[next.m - 1]}/${next.y}.`); onSaved(); }
+            catch (e) { alert(e instanceof Error ? e.message : 'Erro.'); } finally { setBusy(false); }
+          }} className="px-3 py-2 rounded-lg bg-pink-600 text-white text-xs font-black cursor-pointer disabled:opacity-50">
+            Virar para {MONTHS[next.m - 1]}/{next.y} (sem e-mail)
+          </button>
+          <button disabled={busy} onClick={async () => {
+            if (!confirm(`Enviar agora o e-mail da taxa de ${MONTHS[month - 1]}/${year} para todos com e-mail?`)) return;
+            setBusy(true);
+            try { const d = await louvorService.rollover(year, month, true); alert(`✅ E-mails enviados: ${d.emails}${d.falhas?.length ? ` · falhas: ${d.falhas.join(', ')}` : ''}`); onSaved(); }
+            catch (e) { alert(e instanceof Error ? e.message : 'Erro.'); } finally { setBusy(false); }
+          }} className="px-3 py-2 rounded-lg border border-pink-500 text-pink-300 text-xs font-black cursor-pointer disabled:opacity-50">
+            📧 Enviar e-mail da taxa ({MONTHS[month - 1]})
+          </button>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-bold text-zinc-300">E-mail da taxa ministerial (dia 1º) — personalize</p>
+        <p className="text-[11px] text-zinc-500">Use {'{nome}'}, {'{mes}'}, {'{ano}'} e {'{valor}'} — são trocados para cada pessoa.</p>
+        {tpl && (
+          <>
+            <input className={inputCls} placeholder="Assunto" value={tpl.subject} onChange={(e) => setTpl({ ...tpl, subject: e.target.value })} />
+            <textarea className={inputCls + ' min-h-36'} placeholder="Texto do e-mail" value={tpl.body} onChange={(e) => setTpl({ ...tpl, body: e.target.value })} />
+            <button onClick={async () => { await louvorService.saveTemplate(tpl); alert('✅ E-mail salvo.'); }}
+              className="px-3 py-2 rounded-lg bg-pink-600 text-white text-xs font-black cursor-pointer">Salvar e-mail</button>
+          </>
+        )}
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-bold text-zinc-300">Sem vínculo com cadastro ({unlinked.length})</p>
+        {unlinked.map((m) => <LinkMember key={m.id} member={m} onSaved={onSaved} />)}
+        {!unlinked.length && <p className="text-[11px] text-emerald-300">Todos vinculados. ✔️</p>}
+      </div>
+    </div>
+  );
+};
+
+const LinkMember: React.FC<{ member: LouvorMember; onSaved: () => void }> = ({ member, onSaved }) => {
+  const [term, setTerm] = useState(member.name);
+  const [opts, setOpts] = useState<MemberOption[]>([]);
+  return (
+    <div className="border border-zinc-800 rounded-xl p-2.5 space-y-1.5">
+      <p className="text-sm font-bold text-zinc-100">{member.name} <span className="text-[11px] text-zinc-500">{member.function}</span></p>
+      <input className={inputCls} placeholder="Buscar no cadastro geral..." value={term}
+        onChange={async (e) => { setTerm(e.target.value); setOpts(await searchMembers(e.target.value)); }} />
+      {opts.map((o) => (
+        <button key={o.id} onClick={async () => {
+          await louvorService.saveMember({ id: member.id, member_id: o.id, email: o.email || null });
+          alert(`✅ ${member.name} vinculado a ${o.full_name}.`); onSaved();
+        }} className="block w-full text-left text-xs text-zinc-200 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-2 cursor-pointer">
+          {o.full_name} <span className="text-zinc-500">{o.email || 'sem e-mail'}</span>
+        </button>
+      ))}
     </div>
   );
 };
