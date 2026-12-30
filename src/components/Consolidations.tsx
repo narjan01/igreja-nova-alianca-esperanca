@@ -43,6 +43,8 @@ export const Consolidations: React.FC<{ currentUser: { role: string; email: stri
   useEffect(() => { load(); consolidationService.myMember(currentUser.email).then(setMe).catch(() => {}); }, []);
   useEffect(() => { if (form?.cell_id) consolidationService.cellMembers(form.cell_id).then(setCellMembers).catch(() => setCellMembers([])); }, [form?.cell_id]);
 
+  const isLapidacao = cells.some((c: any) => (c.network || '').toLowerCase().includes('lapida')) && !cells.some((c: any) => (c.network || '').toLowerCase().includes('ekballo'));
+  const integratedLabel = isLapidacao ? 'Princesa' : 'Integrado';
   const visibleCells = useMemo(() => {
     const ids = new Set(items.map((i) => i.cell_id));
     const list = cells.filter((c) => ids.has(c.id));
@@ -75,7 +77,7 @@ export const Consolidations: React.FC<{ currentUser: { role: string; email: stri
     [...grouped.keys()].sort().forEach((cell) => {
       txt += `*📍 Célula ${cell}*\n`;
       grouped.get(cell)!.sort((a, b) => a.integrated.localeCompare(b.integrated)).forEach((i) => {
-        txt += `👤 Integrado: ${i.integrated}\n🤝 ${i.kind === 'Acolhimento' ? 'Acolhedor' : 'Consolidador'}: ${i.consolidator}\n📈 Etapa: ${i.step}/12\n\n`;
+        txt += `👤 ${integratedLabel}: ${i.integrated}\n🤝 ${i.kind === 'Acolhimento' ? 'Acolhedor' : 'Consolidador'}: ${i.consolidator}\n📈 Etapa: ${i.step}/12\n\n`;
       });
     });
     return list.length ? txt : 'Nenhum processo de consolidação encontrado.';
@@ -117,7 +119,7 @@ export const Consolidations: React.FC<{ currentUser: { role: string; email: stri
                 </select>
               </div>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                {[['Total Integrados', filtered.length, 'text-sky-300'], ['Em Consolidação', consol.length, 'text-indigo-300'],
+                {[[isLapidacao ? 'Princesas' : 'Total Integrados', filtered.length, 'text-sky-300'], ['Em Consolidação', consol.length, 'text-indigo-300'],
                   ['Acolhimentos', filtered.filter((i) => i.kind === 'Acolhimento').length, 'text-emerald-300'],
                   ['Média Evolução', `${avg}%`, 'text-amber-300']].map(([label, value, cls]) => (
                   <div key={label as string} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
@@ -278,7 +280,7 @@ export const Consolidations: React.FC<{ currentUser: { role: string; email: stri
           </div>
           <MemberPicker label={form.kind === 'Acolhimento' ? 'Acolhedor(es) / Responsável' : 'Consolidador(es) / Responsável'} names={form.consolidator || ''} ids={form.consolidator_member_ids || []}
             options={cellMembers} lockedId={isMemberOnly ? me?.id : undefined} onChange={(names, ids) => setForm({ ...form, consolidator: names, consolidator_member_ids: ids })} />
-          <MemberPicker label="Consolidado(s) / Integrado(s)" names={form.integrated || ''} ids={form.integrated_member_ids || []}
+          <MemberPicker label={isLapidacao ? "Princesa(s)" : "Consolidado(s) / Integrado(s)"} names={form.integrated || ''} ids={form.integrated_member_ids || []}
             options={cellMembers} onChange={(names, ids) => setForm({ ...form, integrated: names, integrated_member_ids: ids })} />
           <div>
             <span className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">Foto da consolidação</span>
@@ -309,7 +311,7 @@ export const Consolidations: React.FC<{ currentUser: { role: string; email: stri
 
       {agendaForm && (
         <Modal title="Editar Encontro (Agenda)" onClose={() => setAgendaForm(null)}>
-          <label className="block text-[11px] font-bold text-zinc-400 uppercase">Integrado
+          <label className="block text-[11px] font-bold text-zinc-400 uppercase">{integratedLabel}
             <input className={inputCls + ' mt-1'} value={agendaForm.integrated || ''} onChange={(e) => setAgendaForm({ ...agendaForm, integrated: e.target.value })} />
           </label>
           <label className="block text-[11px] font-bold text-zinc-400 uppercase">Acolhedor/Consolidador
