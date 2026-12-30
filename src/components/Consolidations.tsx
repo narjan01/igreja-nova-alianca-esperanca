@@ -7,7 +7,7 @@ import { MemberAvatar } from './MemberAvatar';
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const inputCls = 'w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 outline-none focus:border-amber-500';
 const fmt = (d: string | null) => d ? d.split('-').reverse().join('/') : '-';
-const networkLabel = (c: string) => c === 'Adultos' ? 'Rede Ekballo' : c;
+const networkLabel = (c: any) => (typeof c === 'object' ? c.network || c.category : c) || '';
 
 export const Consolidations: React.FC<{ currentUser: { role: string; email: string; name: string } }> = ({ currentUser }) => {
   const isMemberOnly = !['admin','pastor','supervisor','leader'].includes(currentUser.role);
@@ -108,7 +108,7 @@ export const Consolidations: React.FC<{ currentUser: { role: string; email: stri
               <div className="grid grid-cols-2 gap-3">
                 <select className={inputCls} value={cellFilter} onChange={(e) => setCellFilter(e.target.value)}>
                   <option value="ALL">Todas as Células</option>
-                  {visibleCells.map((c) => <option key={c.id} value={c.id}>{c.name} ({networkLabel(c.category)})</option>)}
+                  {visibleCells.map((c) => <option key={c.id} value={c.id}>{c.name} ({networkLabel(c)})</option>)}
                 </select>
                 <select className={inputCls} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
                   <option value="ALL">Todos os Tipos</option>
@@ -261,7 +261,7 @@ export const Consolidations: React.FC<{ currentUser: { role: string; email: stri
           <label className="block text-[11px] font-bold text-zinc-400 uppercase">Célula
             <select className={inputCls + ' mt-1'} value={form.cell_id || ''}
               onChange={(e) => { const c = cells.find((x) => x.id === Number(e.target.value)); setForm({ ...form, cell_id: c?.id, cell_name: c?.name || '' }); }}>
-              {cells.map((c) => <option key={c.id} value={c.id}>{c.name} ({networkLabel(c.category)})</option>)}
+              {cells.map((c) => <option key={c.id} value={c.id}>{c.name} ({networkLabel(c)})</option>)}
             </select>
           </label>
           <div className="grid grid-cols-2 gap-3">

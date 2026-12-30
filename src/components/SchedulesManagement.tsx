@@ -466,7 +466,7 @@ export const SchedulesManagement: React.FC<{ currentUser: AuthUser }> = ({ curre
                 <option value="all">Todas as células</option>
                 {cellOptions.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}{c.category ? ` — ${c.category === 'Adultos' ? 'Rede Ekballo' : c.category}` : ''}
+                    {c.name}{c.category ? ` — ${(c as any).network || c.category}` : ''}
                   </option>
                 ))}
               </select>
