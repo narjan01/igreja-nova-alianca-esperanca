@@ -23,11 +23,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [mode, setMode] = useState<'login' | 'visitor' | 'member'>('login');
+  const [mode, setMode] = useState<'login' | 'visitor' | 'member' | 'first'>('login');
+  const [code, setCode] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [confirmPass, setConfirmPass] = useState('');
+
+  const startFirstAccess = async (email: string) => {
+    const check = await AuthService.firstAccess('check', { email });
+    if (check?.isMember && !check?.hasUser) {
+      const started = await AuthService.firstAccess('start', { email });
+      if (started?.error) { setError(started.error); return false; }
+      setMode('first'); setNotice('Você já é membro! Enviamos um código para o seu e-mail para configurar o primeiro acesso.');
+      return true;
+    }
+    if (check?.googleOnly) {
+      const started = await AuthService.firstAccess('start', { email });
+      if (started?.error) { setError(started.error); return false; }
+      setMode('first'); setNotice('Sua conta foi criada com o Google e não possui senha. Enviamos um código para criar uma senha, ou volte e use o Google.');
+      return true;
+    }
+    return false;
+  };
 
   const handleForgotPassword = async () => {
-    setError(null);
-    setNotice(null);
+    setError(null); setNotice(null);
+    if (await startFirstAccess(identifier.trim().toLowerCase())) return;
     const result = await AuthService.requestPasswordReset(identifier);
     if (result.success) setNotice(result.message);
     else setError(result.message);
@@ -44,13 +64,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
     setError(null);
 
     const result = await AuthService.login(identifier, password);
+    if (result.success && result.user) { setLoading(false); onLoginSuccess(result.user); return; }
+    const email = identifier.trim().toLowerCase();
+    const check = await AuthService.firstAccess('check', { email });
     setLoading(false);
-
-    if (result.success && result.user) {
-      onLoginSuccess(result.user);
-    } else {
-      setError(result.message || 'Credenciais inválidas.');
+    if (check?.googleOnly) {
+      setError('Este e-mail foi criado com acesso ao Google e não possui senha. Tente usar o método Google ou clique em Esqueci minha senha.');
+      return;
     }
+    if (check?.isMember && !check?.hasUser) { await startFirstAccess(email); return; }
+    setError(result.message || 'Credenciais inválidas.');
   };
 
   return (
@@ -96,6 +119,36 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
             </p>
           </div>
 
+          {mode === 'first' && (
+            <form className="space-y-4" onSubmit={async (e) => {
+              e.preventDefault(); setError(null);
+              if (newPass !== confirmPass) { setError('As senhas não conferem.'); return; }
+              setLoading(true);
+              const r = await AuthService.firstAccess('complete', { email: identifier.trim().toLowerCase(), code, password: newPass });
+              setLoading(false);
+              if (r?.error) { setError(r.error); return; }
+              setMode('login'); setPassword(''); setNotice(r?.message || 'Usuário cadastrado! Tente logar com seu e-mail e senha.');
+            }}>
+              <h2 className="text-lg font-black text-white text-center">Configurar primeiro acesso</h2>
+              <p className="text-xs text-zinc-400 text-center">Informe o código enviado para <b>{identifier}</b> e crie sua senha.</p>
+              <input required inputMode="numeric" maxLength={6} placeholder="Código de 6 dígitos" value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                className="w-full bg-zinc-950 border border-zinc-800 text-white rounded-2xl px-4 py-3 text-center text-lg tracking-[6px] focus:outline-none focus:border-blue-500" />
+              <input required type="password" minLength={8} placeholder="Criar senha (mínimo 8 caracteres)" value={newPass}
+                onChange={(e) => setNewPass(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 text-white rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500" />
+              <input required type="password" minLength={8} placeholder="Confirmar senha" value={confirmPass}
+                onChange={(e) => setConfirmPass(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 text-white rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500" />
+              <button disabled={loading} className="w-full py-3.5 rounded-2xl bg-blue-600 text-white text-sm font-bold cursor-pointer disabled:opacity-50">
+                {loading ? 'Cadastrando...' : 'Cadastrar minha senha'}
+              </button>
+              <button type="button" onClick={() => startFirstAccess(identifier.trim().toLowerCase())}
+                className="w-full text-center text-xs font-semibold text-sky-400 cursor-pointer">Reenviar código</button>
+              <button type="button" onClick={() => setMode('login')}
+                className="w-full text-center text-xs font-semibold text-zinc-400 cursor-pointer">Voltar ao login</button>
+            </form>
+          )}
           {mode === 'visitor' && <VisitorSignupForm onBack={() => setMode('login')} />}
           {mode === 'member' && <MemberSignupForm onBack={() => setMode('login')} />}
 
@@ -185,13 +238,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToSi
               {notice && (
                 <p className="text-xs text-emerald-300 bg-emerald-950/50 border border-emerald-500/30 rounded-xl px-3 py-2.5 text-center">{notice}</p>
               )}
+              <button type="button" onClick={async () => {
+                  const r = await AuthService.loginWithGoogle();
+                  if (!r.success) setError(r.message || 'Login com Google indisponível.');
+                }}
+                className="w-full py-3 rounded-2xl bg-white text-zinc-900 text-sm font-black transition cursor-pointer flex items-center justify-center gap-2">
+                <span className="font-black">G</span> Entrar com Google
+              </button>
               <div className="flex items-center gap-3 pt-2">
                 <div className="h-px bg-zinc-800 flex-1" />
                 <span className="text-[11px] text-zinc-500 font-bold">AINDA NÃO TEM ACESSO?</span>
                 <div className="h-px bg-zinc-800 flex-1" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" onClick={() => setMode('member')}
+                <button type="button" onClick={async () => {
+                    if (identifier.includes('@') && await startFirstAccess(identifier.trim().toLowerCase())) return;
+                    setMode('member');
+                  }}
                   className="rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black py-3 text-sm transition cursor-pointer">
                   Desejo me tornar membro
                 </button>

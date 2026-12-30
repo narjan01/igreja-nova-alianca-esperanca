@@ -86,6 +86,27 @@ export class AuthService {
     return { success: true, message: 'Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.' };
   }
 
+  static async firstAccess(action: string, payload: Record<string, string> = {}) {
+    const supabase = getSupabase();
+    if (!supabase) return { error: 'Serviço não configurado.' };
+    const { data, error } = await supabase.functions.invoke('first-access', { body: { action, ...payload } });
+    if (error) {
+      try { const ctx = await (error as any).context?.json(); if (ctx?.error) return ctx; } catch { /* */ }
+      return { error: 'Não foi possível agora. Tente novamente.' };
+    }
+    return data;
+  }
+
+  static async loginWithGoogle(): Promise<{ success: boolean; message?: string }> {
+    const supabase = getSupabase();
+    if (!supabase) return { success: false, message: 'Serviço não configurado.' };
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    });
+    return error ? { success: false, message: 'Login com Google indisponível no momento.' } : { success: true };
+  }
+
   static async login(
     email: string,
     password: string
@@ -144,7 +165,12 @@ export class AuthService {
     try {
       const { data, error } = await supabase.auth.getSession();
       if (error || !data.session?.user) return null;
-      return await this.fetchProfile(data.session.user.id);
+      let profile = await this.fetchProfile(data.session.user.id);
+      if (!profile) {
+        await this.firstAccess('ensure_profile');
+        profile = await this.fetchProfile(data.session.user.id);
+      }
+      return profile;
     } catch {
       return null;
     }
