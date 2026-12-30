@@ -136,6 +136,7 @@ export interface ChurchCell {
   name: string;
   image?: string | null;
   category?: string | null;
+  network?: string | null;
   leaders?: CellLeader[];
   supervisors?: CellLeader[];
   auxiliaries?: CellLeader[];

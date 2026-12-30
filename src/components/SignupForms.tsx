@@ -203,7 +203,7 @@ export const MemberSignupForm: React.FC<{ onBack: () => void; prefill?: MemberPr
             <option value="">Selecione sua célula</option>
             {cells.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}{c.category ? ` · ${c.category === 'Adultos' ? 'Rede Ekballo' : c.category}` : ''}
+                {c.name}{c.category ? ` · ${(c as any).network || c.category}` : ''}
               </option>
             ))}
             <option value="">Ainda não tenho célula</option>

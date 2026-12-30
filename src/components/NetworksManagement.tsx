@@ -52,15 +52,8 @@ export const NetworksManagement: React.FC<NetworksManagementProps> = ({ currentU
   const networkMap: Record<string, NetworkGroup> = {};
 
   cells.forEach((cell) => {
-    const rawCategory = cell.category || 'Geral';
-    // Mapeamento limpo da rede
-    let netName = rawCategory;
-    if (rawCategory === 'Crianças' || rawCategory.toLowerCase().includes('crian')) netName = 'Rede de Crianças';
-    else if (rawCategory === 'Jovens') netName = 'Rede de Jovens';
-    else if (rawCategory === 'Adolescentes') netName = 'Rede de Adolescentes';
-    else if (rawCategory === 'Adultos') netName = 'Rede Ekballo';
-    else if (rawCategory === 'Mulheres') netName = 'Rede de Mulheres';
-    else if (rawCategory === 'Misto' || rawCategory === 'Outros') netName = 'Rede de Apoio & Ministérios';
+    // Nome da rede exatamente como na inChurch (cells.network, sincronizado)
+    const netName = cell.network || cell.category || 'Geral';
 
     if (!networkMap[netName]) {
       networkMap[netName] = {

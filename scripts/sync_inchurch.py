@@ -153,6 +153,30 @@ def sync_events():
         print(f"❌ Erro ao enviar eventos: HTTP {e.code} - {e.read().decode('utf-8')}")
         record_sync_status("events", 0, ok=False, message=f"HTTP {e.code}")
 
+def fetch_network_map():
+    """Redes da inChurch: tenta endpoints de categoria/rede e mapeia célula->rede."""
+    for path in ("cell_category", "cell_network", "network"):
+        try:
+            url = f"https://api.inchurch.com.br/public/v1/{path}/?limit=100"
+            req = urllib.request.Request(url, headers=inchurch_headers)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode('utf-8'))
+            results = data.get("results", []) if isinstance(data, dict) else data
+            print(f"Redes via /{path}/: {len(results)} registros; exemplo chaves: {list(results[0].keys()) if results else []}")
+            mapping = {}
+            for item in results:
+                name = item.get("name") or item.get("title")
+                for key in ("cells", "cell_ids", "members"):
+                    for c in item.get(key) or []:
+                        cid = c.get("id") if isinstance(c, dict) else c
+                        if cid and name:
+                            mapping[cid] = name
+            if mapping:
+                return mapping
+        except Exception as e:
+            print(f"Redes via /{path}/ indisponível: {e}")
+    return {}
+
 def sync_cells():
     print("\n--- Sincronizando Células da inChurch ---")
     url = "https://api.inchurch.com.br/public/v1/cell/?limit=100"
@@ -168,6 +192,7 @@ def sync_cells():
         
     print(f"Total de células obtidas na inChurch: {len(all_cells)}")
     
+    network_map = fetch_network_map()
     cells_to_upsert = []
     for c in all_cells:
         loc = c.get("location") or {}
@@ -176,6 +201,7 @@ def sync_cells():
             "name": c.get("name"),
             "image": c.get("image"),
             "category": c.get("category"),
+            "network": network_map.get(c.get("id")) or c.get("network") or (c.get("category") if str(c.get("category") or "").startswith("Rede") else None),
             "leaders": c.get("leaders") or [],
             "supervisors": c.get("supervisors") or [],
             "auxiliaries": c.get("auxiliaries") or [],
