@@ -459,6 +459,7 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
 
 const EntryForm: React.FC<{ month: number; year: number; onSaved: () => void }> = ({ month, year, onSaved }) => {
   const [desc, setDesc] = useState(''); const [amount, setAmount] = useState(''); const [kind, setKind] = useState<'despesa' | 'oferta'>('despesa');
+  const [recurring, setRecurring] = useState(false); const [until, setUntil] = useState(12);
   return (
     <div className="flex flex-wrap gap-2 pt-2 border-t border-zinc-800">
       <select value={kind} onChange={(e) => setKind(e.target.value as any)} className="px-2 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-zinc-100">
@@ -466,10 +467,22 @@ const EntryForm: React.FC<{ month: number; year: number; onSaved: () => void }> 
       </select>
       <input className={inputCls + ' flex-1 min-w-40'} placeholder="Descrição" value={desc} onChange={(e) => setDesc(e.target.value)} />
       <input className={inputCls + ' w-28'} placeholder="Valor" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,]/g, ''))} />
+      <label className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-300 cursor-pointer">
+        <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} /> Recorrente
+      </label>
+      {recurring && (
+        <label className="text-[11px] text-zinc-400">até
+          <select value={until} onChange={(e) => setUntil(Number(e.target.value))} className="ml-1 px-2 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-zinc-100">
+            {MONTHS.map((m, i) => i + 1 >= month && <option key={m} value={i + 1}>{m}/{year}</option>)}
+          </select>
+        </label>
+      )}
       <button onClick={async () => {
         if (!desc || !amount) return;
-        await louvorService.saveEntry({ year, month, kind, description: desc, amount: parseFloat(amount.replace(',', '.')) });
-        setDesc(''); setAmount(''); onSaved();
+        const value = parseFloat(amount.replace(',', '.'));
+        const months = recurring ? Array.from({ length: until - month + 1 }, (_, i) => month + i) : [month];
+        for (const m of months) await louvorService.saveEntry({ year, month: m, kind, description: desc, amount: value });
+        setDesc(''); setAmount(''); setRecurring(false); onSaved();
       }} className="px-3 py-2 rounded-lg bg-pink-600 text-white text-xs font-black cursor-pointer">Adicionar</button>
     </div>
   );
