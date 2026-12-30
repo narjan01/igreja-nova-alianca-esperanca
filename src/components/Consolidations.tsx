@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChartColumn, CalendarDays, Users, Plus, Search, Share2, Copy, X, Pencil, Trash2, History } from 'lucide-react';
 import { consolidationService, Consolidation, ConsolidationAgenda, ConsolidationHistory } from '../lib/consolidationService';
+import { searchMembers, MemberOption } from '../lib/schedulesService';
+import { getSupabase } from '../lib/supabase';
+import { MemberAvatar } from './MemberAvatar';
 
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const inputCls = 'w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 outline-none focus:border-amber-500';
@@ -23,12 +26,15 @@ export const Consolidations: React.FC = () => {
   const [report, setReport] = useState<string | null>(null);
   const [cal, setCal] = useState(() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() + 1 }; });
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [photos, setPhotos] = useState<Record<number, { name: string; photo: string | null }>>({});
 
   const load = async () => {
     setLoading(true); setError(null);
     try {
       const d = await consolidationService.load();
       setItems(d.items); setAgenda(d.agenda); setCells(d.cells);
+      const ids = [...new Set(d.items.flatMap((i) => [...(i.consolidator_member_ids || []), ...(i.integrated_member_ids || [])]))];
+      setPhotos(await consolidationService.memberPhotos(ids));
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao carregar.'); }
     finally { setLoading(false); }
   };
@@ -211,8 +217,16 @@ export const Consolidations: React.FC = () => {
                       <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-md border ${i.kind === 'Consolidação' ? 'bg-indigo-500/10 text-indigo-300 border-indigo-500/40' : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/40'}`}>{i.kind}</span>
                       <span className="text-[10px] font-bold text-zinc-400 bg-zinc-800 px-2 py-1 rounded">{i.cell_name}</span>
                     </div>
+                    {i.photo_url && <img src={i.photo_url} alt="Foto da consolidação" className="w-full h-40 object-cover rounded-xl" />}
                     <h3 className="font-extrabold text-zinc-100 text-lg leading-tight">{i.integrated}</h3>
                     <p className="text-[11px] text-zinc-500">Consolidador: <span className="text-zinc-200 font-bold">{i.consolidator}</span></p>
+                    {!![...(i.integrated_member_ids || []), ...(i.consolidator_member_ids || [])].length && (
+                      <div className="flex -space-x-2">
+                        {[...(i.integrated_member_ids || []), ...(i.consolidator_member_ids || [])].map((id) => photos[id] && (
+                          <MemberAvatar key={id} name={photos[id].name} photo={photos[id].photo} size={34} />
+                        ))}
+                      </div>
+                    )}
                     {i.kind === 'Consolidação' && (
                       <div>
                         <div className="flex justify-between text-[10px] text-zinc-500"><span>Etapa {i.step}/12</span><span>{Math.round(i.step / 12 * 100)}%</span></div>
@@ -256,12 +270,25 @@ export const Consolidations: React.FC = () => {
                 onChange={(e) => setForm({ ...form, step: Math.max(0, Math.min(12, Number(e.target.value))) })} />
             </label>
           </div>
-          <label className="block text-[11px] font-bold text-zinc-400 uppercase">Consolidador / Responsável
-            <input className={inputCls + ' mt-1'} placeholder="Ex: Marcos e Angela" value={form.consolidator || ''} onChange={(e) => setForm({ ...form, consolidator: e.target.value })} />
-          </label>
-          <label className="block text-[11px] font-bold text-zinc-400 uppercase">Consolidado / Integrado
-            <input className={inputCls + ' mt-1'} placeholder="Ex: Edilson e Edilene" value={form.integrated || ''} onChange={(e) => setForm({ ...form, integrated: e.target.value })} />
-          </label>
+          <MemberPicker label="Consolidador(es) / Responsável" names={form.consolidator || ''} ids={form.consolidator_member_ids || []}
+            onChange={(names, ids) => setForm({ ...form, consolidator: names, consolidator_member_ids: ids })} />
+          <MemberPicker label="Consolidado(s) / Integrado(s)" names={form.integrated || ''} ids={form.integrated_member_ids || []}
+            onChange={(names, ids) => setForm({ ...form, integrated: names, integrated_member_ids: ids })} />
+          <div>
+            <span className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">Foto da consolidação</span>
+            {form.photo_url && <img src={form.photo_url} alt="Foto" className="w-full h-36 object-cover rounded-xl mb-2" />}
+            <input type="file" accept="image/*" className="text-xs text-zinc-300"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]; if (!file) return;
+                if (file.size > 5 * 1024 * 1024) { alert('Foto até 5MB.'); return; }
+                const supabase = getSupabase(); if (!supabase) return;
+                const path = `consolidacao-${Date.now()}.${file.name.split('.').pop() || 'jpg'}`;
+                const { error } = await supabase.storage.from('site-media').upload(path, file);
+                if (error) { alert(error.message); return; }
+                const { data } = supabase.storage.from('site-media').getPublicUrl(path);
+                setForm({ ...form, photo_url: data.publicUrl });
+              }} />
+          </div>
           <label className="block text-[11px] font-bold text-zinc-400 uppercase">Data do Acompanhamento
             <input type="date" className={inputCls + ' mt-1'} value={form.record_date || ''} onChange={(e) => setForm({ ...form, record_date: e.target.value })} />
           </label>
@@ -341,3 +368,49 @@ const Modal: React.FC<{ title: string; onClose: () => void; children: React.Reac
     </div>
   </div>
 );
+
+
+const MemberPicker: React.FC<{ label: string; names: string; ids: number[]; onChange: (names: string, ids: number[]) => void }> =
+({ label, names, ids, onChange }) => {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<MemberOption[]>([]);
+  const [manual, setManual] = useState('');
+  const list = names ? names.split(/\s+e\s+|\s*\/\s*/).map((n) => n.trim()).filter(Boolean) : [];
+  const add = (name: string, id?: number) => {
+    if (list.some((n) => n.toLowerCase() === name.toLowerCase())) return;
+    onChange([...list, name].join(' e '), id ? [...ids, id] : ids);
+  };
+  const remove = (name: string) => onChange(list.filter((n) => n !== name).join(' e '), ids);
+  return (
+    <div>
+      <span className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">{label}</span>
+      <div className="flex flex-wrap gap-1.5 mb-2">
+        {list.map((n) => (
+          <span key={n} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-bold">
+            {n}
+            <button onClick={() => remove(n)} className="cursor-pointer"><X className="w-3 h-3" /></button>
+          </span>
+        ))}
+        {!list.length && <span className="text-[11px] text-zinc-500">Ninguém ainda — busque na base ou digite.</span>}
+      </div>
+      <input className={inputCls} placeholder="Buscar na base de membros..." value={query}
+        onChange={async (e) => { setQuery(e.target.value); setResults(e.target.value.trim().length >= 2 ? await searchMembers(e.target.value) : []); }} />
+      {!!results.length && (
+        <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-950">
+          {results.map((m) => (
+            <button key={m.id} onClick={() => { add(m.full_name, m.id); setQuery(''); setResults([]); }}
+              className="flex items-center gap-2.5 w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800 cursor-pointer">
+              <MemberAvatar name={m.full_name} photo={m.photo} size={30} />
+              <span>{m.full_name}{m.email ? <span className="text-[11px] text-zinc-500"> · {m.email}</span> : ''}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex gap-2 mt-2">
+        <input className={inputCls} placeholder="Ou digite um nome (sem vínculo)" value={manual} onChange={(e) => setManual(e.target.value)} />
+        <button onClick={() => { if (manual.trim()) { add(manual.trim()); setManual(''); } }}
+          className="px-3 rounded-xl bg-zinc-800 text-zinc-100 text-xs font-black cursor-pointer">Adicionar</button>
+      </div>
+    </div>
+  );
+};

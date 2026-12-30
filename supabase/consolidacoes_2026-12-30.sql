@@ -57,3 +57,6 @@ create policy consolidation_history_scope on public.consolidation_history for al
   using (public.is_admin_or_pastor() or cell_id in (select public.my_cell_ids()))
   with check (public.is_admin_or_pastor() or cell_id in (select public.my_cell_ids()));
 notify pgrst, 'reload schema';
+alter table public.consolidations add column if not exists consolidator_member_ids bigint[] not null default '{}';
+alter table public.consolidations add column if not exists integrated_member_ids bigint[] not null default '{}';
+alter table public.consolidations add column if not exists photo_url text;

@@ -1,4 +1,5 @@
 import { searchMembers, MemberOption } from '../lib/schedulesService';
+import { MemberAvatar } from './MemberAvatar';
 import { SkeletonCards } from './Skeleton';
 import React, { useEffect, useState } from 'react';
 import { AuthUser } from '../types';
@@ -568,8 +569,10 @@ export const KidsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentUse
                             });
                             setGuardianResults([]);
                           }}>
-                          <span className="block text-sm font-semibold text-zinc-100">{m.full_name}</span>
-                          <span className="block text-[11px] text-zinc-500">{[m.email, m.phone].filter(Boolean).join(' · ')}</span>
+                          <span className="flex items-center gap-2.5"><MemberAvatar name={m.full_name} photo={m.photo} size={30} /><span>
+                            <span className="block text-sm font-semibold text-zinc-100">{m.full_name}</span>
+                            <span className="block text-[11px] text-zinc-500">{[m.email, m.phone].filter(Boolean).join(' · ')}</span>
+                          </span></span>
                         </button>
                       ))}
                     </div>

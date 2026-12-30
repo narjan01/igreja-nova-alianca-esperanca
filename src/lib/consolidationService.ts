@@ -3,6 +3,7 @@ import { getSupabase } from './supabase';
 export interface Consolidation {
   id: string; cell_id: number; cell_name: string; kind: string;
   consolidator: string; integrated: string; step: number; record_date: string | null;
+  consolidator_member_ids?: number[]; integrated_member_ids?: number[]; photo_url?: string | null;
 }
 export interface ConsolidationAgenda {
   id: string; consolidation_id: string | null; cell_id: number; cell_name: string;
@@ -69,6 +70,13 @@ export const consolidationService = {
   async removeAgenda(id: string) {
     const { error } = await sb().from('consolidation_agenda').delete().eq('id', id);
     if (error) throw new Error(error.message);
+  },
+  async memberPhotos(ids: number[]) {
+    if (!ids.length) return {} as Record<number, { name: string; photo: string | null }>;
+    const { data } = await sb().from('members').select('id,full_name,photo').in('id', ids);
+    const map: Record<number, { name: string; photo: string | null }> = {};
+    (data || []).forEach((m: any) => { map[m.id] = { name: m.full_name, photo: m.photo || null }; });
+    return map;
   },
   async history(consolidationId: string) {
     const { data, error } = await sb().from('consolidation_history')
