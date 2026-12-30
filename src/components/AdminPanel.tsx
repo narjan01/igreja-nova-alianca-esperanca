@@ -57,7 +57,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Verificações de Permissão por Módulo
   const canAccessIgreja = AuthService.hasAccess(currentUser, 'igreja');
   const canAccessRedes = AuthService.hasAccess(currentUser, 'redes');
-  const canAccessCelulas = AuthService.hasAccess(currentUser, 'celulas');
+  const canAccessCelulas = AuthService.hasAccess(currentUser, 'celulas') || currentUser.role === 'member';
+  const memberOnlyCelulas = currentUser.role === 'member';
   const canAccessLouvor = AuthService.hasAccess(currentUser, 'louvor');
   const canAccessTrilhas = AuthService.hasAccess(currentUser, 'trilhas');
   const canAccessKids = AuthService.hasAccess(currentUser, 'kids');
@@ -436,10 +437,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <ErrorBoundary key={'celulas'} moduleName="Controle de Células">
           <div className="space-y-4">
             <div className="flex gap-2">
-              <button onClick={() => setSubTabCelulas('celulas')} className={`px-4 py-2.5 rounded-xl text-sm font-black cursor-pointer ${subTabCelulas === 'celulas' ? 'bg-sky-600 text-white' : 'bg-zinc-900 border border-zinc-700 text-zinc-300'}`}>Células</button>
+              {!memberOnlyCelulas && <button onClick={() => setSubTabCelulas('celulas')} className={`px-4 py-2.5 rounded-xl text-sm font-black cursor-pointer ${subTabCelulas === 'celulas' ? 'bg-sky-600 text-white' : 'bg-zinc-900 border border-zinc-700 text-zinc-300'}`}>Células</button>}
               <button onClick={() => setSubTabCelulas('consolidacoes')} className={`px-4 py-2.5 rounded-xl text-sm font-black cursor-pointer ${subTabCelulas === 'consolidacoes' ? 'bg-amber-500 text-black' : 'bg-zinc-900 border border-zinc-700 text-zinc-300'}`}>🔥 Consolidações</button>
             </div>
-            {subTabCelulas === 'celulas' ? <CellsManagement currentUser={currentUser} /> : <Consolidations />}
+            {memberOnlyCelulas || subTabCelulas === 'consolidacoes' ? <Consolidations currentUser={currentUser} /> : <CellsManagement currentUser={currentUser} />}
           </div>
           </ErrorBoundary>
         )}

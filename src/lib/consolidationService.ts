@@ -71,6 +71,19 @@ export const consolidationService = {
     const { error } = await sb().from('consolidation_agenda').delete().eq('id', id);
     if (error) throw new Error(error.message);
   },
+  async cellMembers(cellId: number) {
+    const s = sb();
+    const { data: roster } = await s.from('cell_roster').select('member_id,display_name').eq('cell_id', cellId);
+    const ids = [...new Set((roster || []).map((r: any) => r.member_id).filter(Boolean))];
+    const { data: members } = ids.length
+      ? await s.from('members').select('id,full_name,email,photo').in('id', ids).order('full_name')
+      : { data: [] as any[] };
+    return (members || []).map((m: any) => ({ id: m.id, full_name: m.full_name, email: m.email, photo: m.photo || null }));
+  },
+  async myMember(email: string) {
+    const { data } = await sb().from('members').select('id,full_name,photo').ilike('email', email).maybeSingle();
+    return data as { id: number; full_name: string; photo: string | null } | null;
+  },
   async memberPhotos(ids: number[]) {
     if (!ids.length) return {} as Record<number, { name: string; photo: string | null }>;
     const { data } = await sb().from('members').select('id,full_name,photo').in('id', ids);
