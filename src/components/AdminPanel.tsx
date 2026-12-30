@@ -4,6 +4,7 @@ import { AuthService } from '../lib/authService';
 import { MembersManagement } from './MembersManagement';
 import { ErrorBoundary } from './ErrorBoundary';
 import { CellsManagement } from './CellsManagement';
+import { Consolidations } from './Consolidations';
 import { NetworksManagement } from './NetworksManagement';
 import { EventsManagement } from './EventsManagement';
 import { LouvorPortal } from './LouvorPortal';
@@ -80,6 +81,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Sub-abas dentro dos módulos
   const [subTabIgreja, setSubTabIgreja] = useState<'members' | 'events'>('members');
   const [subTabLouvor, setSubTabLouvor] = useState<'financeiro' | 'confra' | 'agenda'>('financeiro');
+  const [subTabCelulas, setSubTabCelulas] = useState<'celulas' | 'consolidacoes'>('celulas');
 
   // Garantir que o usuário não permaneça em um módulo não permitido caso mude de perfil
   useEffect(() => {
@@ -432,7 +434,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* MÓDULO 3: CONTROLE DE CÉLULAS */}
         {activeModule === 'celulas' && canAccessCelulas && (
           <ErrorBoundary key={'celulas'} moduleName="Controle de Células">
-          <CellsManagement currentUser={currentUser} />
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <button onClick={() => setSubTabCelulas('celulas')} className={`px-4 py-2.5 rounded-xl text-sm font-black cursor-pointer ${subTabCelulas === 'celulas' ? 'bg-sky-600 text-white' : 'bg-zinc-900 border border-zinc-700 text-zinc-300'}`}>Células</button>
+              <button onClick={() => setSubTabCelulas('consolidacoes')} className={`px-4 py-2.5 rounded-xl text-sm font-black cursor-pointer ${subTabCelulas === 'consolidacoes' ? 'bg-amber-500 text-black' : 'bg-zinc-900 border border-zinc-700 text-zinc-300'}`}>🔥 Consolidações</button>
+            </div>
+            {subTabCelulas === 'celulas' ? <CellsManagement currentUser={currentUser} /> : <Consolidations />}
+          </div>
           </ErrorBoundary>
         )}
 
