@@ -1,6 +1,6 @@
 import { getSupabase } from './supabase';
 
-export interface LouvorMember { id: string; name: string; function: string; active: boolean; sort: number; member_id?: number | null; email?: string | null; removed_year?: number | null; removed_month?: number | null }
+export interface LouvorMember { id: string; name: string; function: string; active: boolean; sort: number; member_id?: number | null; email?: string | null; removed_year?: number | null; removed_month?: number | null; photo?: string | null }
 export interface LouvorMonthly { member_id: string; year: number; month: number; status: 'pago' | 'pendente' | 'adiantamento' }
 export interface LouvorEntry { id: string; year: number; month: number; kind: 'despesa' | 'oferta' | 'adiantamento'; description: string; amount: number }
 export interface LouvorConfra { id: string; year: number; name: string; invited_by: string; kinship: string; set_status: string; out_status: string; nov_status: string; sort: number }
@@ -21,6 +21,12 @@ export const louvorService = {
       s.from('louvor_settings').select('*').eq('key', 'config').maybeSingle(),
     ]);
     for (const r of [members, monthly, entries, confra, events]) if (r.error) throw new Error(r.error.message);
+    const linkedIds = [...new Set((members.data || []).map((m: any) => m.member_id).filter(Boolean))];
+    if (linkedIds.length) {
+      const { data: photos } = await s.from('members').select('id,photo').in('id', linkedIds);
+      const map = new Map((photos || []).map((x: any) => [x.id, x.photo || null]));
+      (members.data || []).forEach((m: any) => { m.photo = m.member_id ? map.get(m.member_id) || null : null; });
+    }
     return {
       members: (members.data || []) as LouvorMember[],
       monthly: (monthly.data || []) as LouvorMonthly[],
