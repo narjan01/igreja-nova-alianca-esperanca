@@ -103,16 +103,16 @@ export const louvorService = {
     const { error } = await sb().from('louvor_settings').upsert({ key: 'config', value: config });
     if (error) throw new Error(error.message);
   },
-  async template() {
-    const { data } = await sb().from('louvor_settings').select('value').eq('key', 'email_template').maybeSingle();
+  async template(key = 'email_template') {
+    const { data } = await sb().from('louvor_settings').select('value').eq('key', key).maybeSingle();
     return (data?.value || { subject: '', body: '' }) as { subject: string; body: string };
   },
-  async saveTemplate(t: { subject: string; body: string }) {
-    const { error } = await sb().from('louvor_settings').upsert({ key: 'email_template', value: t });
+  async saveTemplate(t: { subject: string; body: string }, key = 'email_template') {
+    const { error } = await sb().from('louvor_settings').upsert({ key, value: t });
     if (error) throw new Error(error.message);
   },
-  async rollover(year: number, month: number, sendEmail: boolean) {
-    const { data, error } = await sb().functions.invoke('louvor-monthly', { body: { year, month, send_email: sendEmail } });
+  async rollover(year: number, month: number, sendEmail: boolean, mode?: string) {
+    const { data, error } = await sb().functions.invoke('louvor-monthly', { body: { year, month, send_email: sendEmail, mode, force: mode === 'reminder' } });
     if (error) throw new Error(error.message);
     if (data?.error) throw new Error(data.error);
     return data;

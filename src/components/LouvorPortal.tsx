@@ -586,9 +586,10 @@ const AdminLouvor: React.FC<{ members: LouvorMember[]; month: number; year: numb
   const [confraFee, setConfraFee] = useState(String(config.confraFee));
   const [open, setOpen] = useState(false);
   const [tpl, setTpl] = useState<{ subject: string; body: string } | null>(null);
+  const [rtpl, setRtpl] = useState<{ subject: string; body: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const unlinked = members.filter((m) => !m.member_id);
-  useEffect(() => { if (open && !tpl) louvorService.template().then(setTpl).catch(() => setTpl({ subject: '', body: '' })); }, [open]);
+  useEffect(() => { if (open && !tpl) louvorService.template().then(setTpl).catch(() => setTpl({ subject: '', body: '' })); if (open && !rtpl) louvorService.template('reminder_template').then(setRtpl).catch(() => setRtpl({ subject: '', body: '' })); }, [open]);
   if (!open) return (
     <button onClick={() => setOpen(true)} className="text-xs font-bold text-pink-300 cursor-pointer">
       ⚙️ Administração do Louvor{unlinked.length ? ` (${unlinked.length} sem vínculo)` : ''}
@@ -636,6 +637,14 @@ const AdminLouvor: React.FC<{ members: LouvorMember[]; month: number; year: numb
           }} className="px-3 py-2 rounded-lg border border-pink-500 text-pink-300 text-xs font-black cursor-pointer disabled:opacity-50">
             📧 Enviar e-mail da taxa ({MONTHS[month - 1]})
           </button>
+          <button disabled={busy} onClick={async () => {
+            if (!confirm(`Enviar lembrete agora só para quem não pagou ${MONTHS[month - 1]}/${year}?`)) return;
+            setBusy(true);
+            try { const d = await louvorService.rollover(year, month, true, 'reminder'); alert(`✅ Lembretes enviados: ${d.emails}${d.falhas?.length ? ` · falhas: ${d.falhas.join(', ')}` : ''}`); }
+            catch (e) { alert(e instanceof Error ? e.message : 'Erro.'); } finally { setBusy(false); }
+          }} className="px-3 py-2 rounded-lg border border-amber-500 text-amber-300 text-xs font-black cursor-pointer disabled:opacity-50">
+            🔔 Enviar lembrete aos pendentes
+          </button>
         </div>
       </div>
       <div className="space-y-2">
@@ -647,6 +656,17 @@ const AdminLouvor: React.FC<{ members: LouvorMember[]; month: number; year: numb
             <textarea className={inputCls + ' min-h-36'} placeholder="Texto do e-mail" value={tpl.body} onChange={(e) => setTpl({ ...tpl, body: e.target.value })} />
             <button onClick={async () => { await louvorService.saveTemplate(tpl); alert('✅ E-mail salvo.'); }}
               className="px-3 py-2 rounded-lg bg-pink-600 text-white text-xs font-black cursor-pointer">Salvar e-mail</button>
+          </>
+        )}
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-bold text-zinc-300">Lembrete da taxa (após o 1º dia útil, de 5 em 5 dias, só pendentes)</p>
+        {rtpl && (
+          <>
+            <input className={inputCls} placeholder="Assunto do lembrete" value={rtpl.subject} onChange={(e) => setRtpl({ ...rtpl, subject: e.target.value })} />
+            <textarea className={inputCls + ' min-h-32'} placeholder="Texto do lembrete" value={rtpl.body} onChange={(e) => setRtpl({ ...rtpl, body: e.target.value })} />
+            <button onClick={async () => { await louvorService.saveTemplate(rtpl, 'reminder_template'); alert('✅ Lembrete salvo.'); }}
+              className="px-3 py-2 rounded-lg bg-amber-500 text-black text-xs font-black cursor-pointer">Salvar lembrete</button>
           </>
         )}
       </div>
