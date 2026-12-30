@@ -743,8 +743,8 @@ const AdiantamentoModal: React.FC<{ member: LouvorMember; year: number; month: n
         </label>
         <p className="text-[11px] text-zinc-500">Entra como Mensalidade adiantada na receita deste mês. Nos outros meses não aparece como receita.</p>
         <button disabled={busy || !selected.length} onClick={async () => {
-          const value = amount ? parseFloat(amount.replace(',', '.')) : suggested;
-          if (!value) { alert('Informe o valor.'); return; }
+          const value = amount !== '' ? parseFloat(amount.replace(',', '.')) : suggested;
+          if (Number.isNaN(value) || value < 0) { alert('Informe um valor válido (pode ser 0).'); return; }
           setBusy(true);
           try { await louvorService.adiantamento(member.id, member.name, year, month, selected, value); onSaved(); }
           catch (e) { alert(e instanceof Error ? e.message : 'Erro.'); } finally { setBusy(false); }
