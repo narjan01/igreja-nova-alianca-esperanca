@@ -1,6 +1,6 @@
 import { getSupabase } from './supabase';
 
-export interface LouvorMember { id: string; name: string; function: string; active: boolean; sort: number; member_id?: number | null; email?: string | null }
+export interface LouvorMember { id: string; name: string; function: string; active: boolean; sort: number; member_id?: number | null; email?: string | null; removed_year?: number | null; removed_month?: number | null }
 export interface LouvorMonthly { member_id: string; year: number; month: number; status: 'pago' | 'pendente' | 'adiantamento' }
 export interface LouvorEntry { id: string; year: number; month: number; kind: 'despesa' | 'oferta'; description: string; amount: number }
 export interface LouvorConfra { id: string; year: number; name: string; invited_by: string; kinship: string; set_status: string; out_status: string; nov_status: string; sort: number }
@@ -39,6 +39,17 @@ export const louvorService = {
   async saveMember(m: Partial<LouvorMember>) {
     const s = sb();
     const { error } = m.id ? await s.from('louvor_members').update(m).eq('id', m.id) : await s.from('louvor_members').insert(m);
+    if (error) throw new Error(error.message);
+  },
+  async removeMember(id: string, year: number, month: number) {
+    const s = sb();
+    const { error } = await s.from('louvor_members').update({ active: false, removed_year: year, removed_month: month }).eq('id', id);
+    if (error) throw new Error(error.message);
+    // Apaga só os meses seguintes ao da remoção (o mês atual continua aparecendo)
+    await s.from('louvor_monthly').delete().eq('member_id', id).or(`year.gt.${year},and(year.eq.${year},month.gt.${month})`);
+  },
+  async reactivateMember(id: string) {
+    const { error } = await sb().from('louvor_members').update({ active: true, removed_year: null, removed_month: null }).eq('id', id);
     if (error) throw new Error(error.message);
   },
   async saveEntry(e: Partial<LouvorEntry>) {
