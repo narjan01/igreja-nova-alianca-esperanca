@@ -279,7 +279,7 @@ export const LouvorPortal: React.FC<{ currentUser: AuthUser }> = ({ currentUser 
                 })}
                 {!monthMembers.length && <p className="p-4 text-sm text-zinc-400">Nenhum membro neste mês ainda.</p>}
               </div>
-              {isAdmin && <AdminLouvor members={members} month={month} year={year} onSaved={load} />}
+              {isAdmin && <AdminLouvor members={members} month={month} year={year} config={config} onSaved={load} />}
               {isAdmin && <MemberForm month={month} year={year} onSaved={load} />}
             </div>
           )}
@@ -570,7 +570,9 @@ const EventForm: React.FC<{ form: Partial<LouvorEvent>; setForm: (f: Partial<Lou
 };
 
 
-const AdminLouvor: React.FC<{ members: LouvorMember[]; month: number; year: number; onSaved: () => void }> = ({ members, month, year, onSaved }) => {
+const AdminLouvor: React.FC<{ members: LouvorMember[]; month: number; year: number; config: LouvorConfig; onSaved: () => void }> = ({ members, month, year, config, onSaved }) => {
+  const [fee, setFee] = useState(String(config.monthlyFee));
+  const [confraFee, setConfraFee] = useState(String(config.confraFee));
   const [open, setOpen] = useState(false);
   const [tpl, setTpl] = useState<{ subject: string; body: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -587,6 +589,22 @@ const AdminLouvor: React.FC<{ members: LouvorMember[]; month: number; year: numb
       <div className="flex items-center justify-between">
         <h4 className="font-black text-pink-300 text-sm">Administração do Louvor</h4>
         <button onClick={() => setOpen(false)} className="text-zinc-400 cursor-pointer"><X className="w-4 h-4" /></button>
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs font-bold text-zinc-300">Valores</p>
+        <p className="text-[11px] text-zinc-500">A baixa (Pago) soma o valor da mensalidade nas Receitas e no Saldo. Adiantamento não soma.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-[11px] text-zinc-400">Mensalidade (R$)
+            <input className={inputCls + ' w-28'} inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value.replace(/[^0-9.,]/g, ''))} />
+          </label>
+          <label className="text-[11px] text-zinc-400">Parcela Confra (R$)
+            <input className={inputCls + ' w-28'} inputMode="decimal" value={confraFee} onChange={(e) => setConfraFee(e.target.value.replace(/[^0-9.,]/g, ''))} />
+          </label>
+          <button onClick={async () => {
+            await louvorService.saveConfig({ ...config, monthlyFee: parseFloat(fee.replace(',', '.')) || config.monthlyFee, confraFee: parseFloat(confraFee.replace(',', '.')) || config.confraFee });
+            alert('✅ Valores salvos.'); onSaved();
+          }} className="px-3 py-2.5 rounded-lg bg-pink-600 text-white text-xs font-black cursor-pointer">Salvar valores</button>
+        </div>
       </div>
       <div className="space-y-2">
         <p className="text-xs font-bold text-zinc-300">Virada de mês</p>
