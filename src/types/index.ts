@@ -193,7 +193,8 @@ export interface AuthUser {
   supervisorName?: string;
   isLouvorMember?: boolean; // Usuário também pode pertencer ao louvor
   isTesoureiro?: boolean; // Acesso ao Financeiro, à parte do cargo
-  isKidsTeam?: boolean; // Equipe Kids (check-in/out), à parte do cargo
+  isKidsTeam?: boolean;
+  isLouvorAdmin?: boolean; // Administrador do Louvor (edita o Portal), à parte do cargo // Equipe Kids (check-in/out), à parte do cargo
   photo?: string;
 }
 

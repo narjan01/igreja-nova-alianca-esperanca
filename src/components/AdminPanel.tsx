@@ -6,9 +6,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { CellsManagement } from './CellsManagement';
 import { NetworksManagement } from './NetworksManagement';
 import { EventsManagement } from './EventsManagement';
-import { FinanceiroTab } from './FinanceiroTab';
-import { ConfraTab } from './ConfraTab';
-import { AgendaTab } from './AgendaTab';
+import { LouvorPortal } from './LouvorPortal';
 import { GitHubTab } from './GitHubTab';
 import { AppearanceManagement } from './AppearanceManagement';
 import { TrailsManagement } from './TrailsManagement';
@@ -396,48 +394,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         )}
 
-        {activeModule === 'louvor' && (
-          <div className="bg-zinc-950/70 border-t border-zinc-800/50 py-1.5 px-4 sm:px-6">
-            <div className="max-w-6xl mx-auto flex items-center gap-2 overflow-x-auto scrollbar-none">
-              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider whitespace-nowrap">
-                Área de Músicos:
-              </span>
-              <button
-                onClick={() => setSubTabLouvor('financeiro')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                  subTabLouvor === 'financeiro'
-                    ? 'bg-pink-600/30 text-pink-300 border border-pink-500/40'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <Receipt className="w-3.5 h-3.5" />
-                <span>Mensalidades Louvor</span>
-              </button>
-              <button
-                onClick={() => setSubTabLouvor('confra')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                  subTabLouvor === 'confra'
-                    ? 'bg-amber-600/30 text-amber-300 border border-amber-500/40'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <PartyPopper className="w-3.5 h-3.5" />
-                <span>Fundo Confra</span>
-              </button>
-              <button
-                onClick={() => setSubTabLouvor('agenda')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                  subTabLouvor === 'agenda'
-                    ? 'bg-indigo-600/30 text-indigo-300 border border-indigo-500/40'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <CalendarDays className="w-3.5 h-3.5" />
-                <span>Escalas & Chamada</span>
-              </button>
-            </div>
-          </div>
-        )}
       </header>
 
       {/* Conteúdo Principal do Módulo Ativo */}
@@ -484,15 +440,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {activeModule === 'louvor' && canAccessLouvor && (
           <ErrorBoundary key={'louvor'} moduleName="Ministério de Louvor">
           <div>
-            {subTabLouvor === 'financeiro' && (
-              <FinanceiroTab isAdmin={currentUser.role === 'admin' || currentUser.role === 'pastor'} onOpenPix={() => {}} onOpenRelatorio={() => {}} />
-            )}
-            {subTabLouvor === 'confra' && (
-              <ConfraTab isAdmin={currentUser.role === 'admin' || currentUser.role === 'pastor'} onOpenPix={() => {}} onOpenRelatorio={() => {}} />
-            )}
-            {subTabLouvor === 'agenda' && (
-              <AgendaTab isAdmin={currentUser.role === 'admin' || currentUser.role === 'pastor'} onOpenRelatorio={() => {}} />
-            )}
+            <LouvorPortal currentUser={currentUser} />
           </div>
           </ErrorBoundary>
         )}
