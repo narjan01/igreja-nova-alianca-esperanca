@@ -43,7 +43,7 @@ export const Consolidations: React.FC<{ currentUser: { role: string; email: stri
   useEffect(() => { load(); consolidationService.myMember(currentUser.email).then(setMe).catch(() => {}); }, []);
   useEffect(() => { if (form?.cell_id) consolidationService.cellMembers(form.cell_id).then(setCellMembers).catch(() => setCellMembers([])); }, [form?.cell_id]);
 
-  const isLapidacao = cells.some((c: any) => (c.network || '').toLowerCase().includes('lapida')) && !cells.some((c: any) => (c.network || '').toLowerCase().includes('ekballo'));
+  const isLapidacao = cells.some((c: any) => (c.network || '').toLowerCase().match(/lapida|remanescent/)) && !cells.some((c: any) => (c.network || '').toLowerCase().includes('ekballo'));
   const integratedLabel = isLapidacao ? 'Princesa' : 'Integrado';
   const visibleCells = useMemo(() => {
     const ids = new Set(items.map((i) => i.cell_id));
