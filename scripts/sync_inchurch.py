@@ -202,13 +202,22 @@ def sync_cells():
                     network_map[row['id']] = row['network']
     except Exception as e:
         print(f"Aviso: não foi possível ler redes existentes: {e}")
+    # Protecao: pendente na fila nao e sobrescrito pelo GET
+    pending={}
+    try:
+        for q in _supabase_get("cell_sync_queue?status=eq.pendente&select=cell_id,kind,payload"):
+            pending.setdefault(q["cell_id"],[]).append(q)
+        old={r["id"]:r for r in _supabase_get("cells?select=id,name,banner_url&limit=1000")}
+    except Exception:
+        old={}
     cells_to_upsert = []
     for c in all_cells:
         loc = c.get("location") or {}
         cells_to_upsert.append({
             "id": c.get("id"),
-            "name": c.get("name"),
+            "name": (old.get(c.get("id"),{}).get("name") if any(q["kind"]=="cell_name" for q in pending.get(c.get("id"),[])) else c.get("name")),
             "image": c.get("image"),
+            "banner_url": old.get(c.get("id"),{}).get("banner_url"),
             "category": c.get("category"),
             "network": network_map.get(c.get("id")) or c.get("network") or (c.get("category") if str(c.get("category") or "").startswith("Rede") else None),
             "leaders": c.get("leaders") or [],
@@ -382,6 +391,13 @@ def sync_cell_memberships():
             lname = (l.get("name") or "").strip()
             if lname and lname.lower() not in {x["display_name"].strip().lower() for x in roster}:
                 roster.append({"cell_id": cell_id, "member_id": None, "display_name": lname, "role": "leader"})
+        try:
+            for q in _supabase_get(f"cell_sync_queue?status=eq.pendente&kind=eq.member_add&cell_id=eq.{cell_id}&select=payload"):
+                nm=(q.get("payload") or {}).get("name")
+                if nm and nm.lower() not in {x["display_name"].lower() for x in roster}:
+                    roster.append({"cell_id":cell_id,"member_id":None,"display_name":nm,"role":"member"})
+        except Exception:
+            pass
         try:
             _supabase_request("DELETE", f"cell_roster?cell_id=eq.{cell_id}")
             if roster:
