@@ -62,7 +62,7 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
   const [teamEdit, setTeamEdit] = useState<string | null>(null);
   const [scope, setScope] = useState<{cells:any[];roster:any[];members:any[]}>({cells:[],roster:[],members:[]});
   const [assignId, setAssignId] = useState('');
-  const [filterNet, setFilterNet] = useState(''); const [filterCell, setFilterCell] = useState(''); const [search, setSearch] = useState('');
+  const [filterNet, setFilterNet] = useState(''); const [filterCell, setFilterCell] = useState(''); const [search, setSearch] = useState(''); const [expanded,setExpanded]=useState<string|null>(null); const [assignTrail,setAssignTrail]=useState<Record<string,string>>({});
 
   const isAdmin = currentUser.role === 'admin';
   const isAdminOrPastor = isAdmin || currentUser.role === 'pastor';
@@ -137,6 +137,15 @@ const canManage = isLeadership;
   const groups=new Map<string,typeof visibleEnrollments>();
   visibleEnrollments.forEach(e=>{const g=cellOfMember(e.member_id,e.email);const k=`${g.network} › ${g.cellName}`;
     groups.set(k,[...(groups.get(k)||[]),e]);});
+  const memberEnrollments=(m:any)=>(data?.enrollments||[]).filter(e=>e.member_id===m.id||(m.email&&(e.email||'').toLowerCase()===m.email.toLowerCase()));
+  const stepsForTrail=(trailId:string)=>(data?.stages||[]).filter(st=>st.trail_id===trailId).sort((a,b)=>a.position-b.position)
+    .flatMap(st=>(data?.steps||[]).filter(x=>x.stage_id===st.id).sort((a,b)=>a.position-b.position).map(x=>({...x,stageName:st.name})));
+  const visibleMembers=scopeMembers.filter((m:any)=>{const g=cellOfMember(m.id,m.email);
+    return (!search||m.full_name.toLowerCase().includes(search.toLowerCase()))&&(!filterNet||g.network===filterNet)&&(!filterCell||String(g.cellId)===filterCell);});
+  const memberGroups=new Map<string,any[]>();
+  visibleMembers.forEach((m:any)=>{const g=cellOfMember(m.id,m.email);const k=`${g.network} › ${g.cellName}`;
+    memberGroups.set(k,[...(memberGroups.get(k)||[]),m]);});
+  const withTrail=scopeMembers.filter((m:any)=>memberEnrollments(m).length>0).length;
   if (!data) return <SkeletonCards label="Carregando suas trilhas…" />;
 
   return (
@@ -368,113 +377,62 @@ const canManage = isLeadership;
           {/* PARTICIPANTES */}
           {tab === 'participantes' && (
             <div className="space-y-4">
-              {canManage ? (
-                <>
-                  <div className="grid sm:grid-cols-3 gap-3 text-center">
-                    <div className="bg-zinc-950/60 border border-zinc-800 rounded-xl py-3">
-                      <p className="text-xl font-black text-white">{enrollments.length}</p>
-                      <p className="text-[11px] text-zinc-500">participantes</p>
-                    </div>
-                    <div className="bg-zinc-950/60 border border-zinc-800 rounded-xl py-3">
-                      <p className="text-xl font-black text-teal-300">
-                        {enrollments.filter((e) => percent(e.id) === 100).length}
-                      </p>
-                      <p className="text-[11px] text-zinc-500">concluíram</p>
-                    </div>
-                    <div className="bg-zinc-950/60 border border-zinc-800 rounded-xl py-3">
-                      <p className="text-xl font-black text-amber-300">{stalled.length}</p>
-                      <p className="text-[11px] text-zinc-500">sem progresso há 14+ dias</p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <select className={inputCls} value={assignId} onChange={(e)=>setAssignId(e.target.value)}>
-                      <option value="">+ Atribuir trilha — escolher membro do meu escopo</option>
-                      {scopeMembers.map((m:any)=><option key={m.id} value={m.id}>{m.full_name} · {m.cellName}</option>)}
-                    </select>
-                    <button className={`${btnPrimary} shrink-0`} disabled={busy||!assignId} onClick={async()=>{
-                      const m=scopeMembers.find((x:any)=>String(x.id)===assignId); if(!m) return;
-                      const ok=await run(()=>TrailsService.enroll(selected.id,m.full_name,m.email||undefined,m.id));
-                      if(ok) setAssignId('');
-                    }}>+ Atribuir trilha</button>
+              {canManage ? (<>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                    {[['Membros no escopo',scopeMembers.length,'text-white'],['Com trilha ativa',withTrail,'text-teal-300'],
+                      ['Sem trilha',scopeMembers.length-withTrail,'text-amber-300'],
+                      ['Concluíram',(data.enrollments||[]).filter(e=>{const st=stepsForTrail(e.trail_id);return st.length&&doneSet(e.id).size>=st.length;}).length,'text-teal-300']]
+                      .map(([label,val,cls]:any)=>(<div key={label} className="bg-zinc-950/60 border border-zinc-800 rounded-xl py-3">
+                        <p className={`text-xl font-black ${cls}`}>{val}</p><p className="text-[11px] text-zinc-500">{label}</p></div>))}
                   </div>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input className={inputCls} placeholder="Buscar por nome" value={search} onChange={e=>setSearch(e.target.value)} />
                     <select className={inputCls} value={filterNet} onChange={e=>setFilterNet(e.target.value)}><option value="">Todas as redes</option>{networks.map(n=><option key={n}>{n}</option>)}</select>
                     <select className={inputCls} value={filterCell} onChange={e=>setFilterCell(e.target.value)}><option value="">Todas as células</option>{scope.cells.map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
                   </div>
-                  <div className="space-y-2">
-                    {[...groups.entries()].sort().map(([groupName,groupItems])=>(<div key={groupName} className="space-y-2"><p className="text-xs font-black text-teal-300 pt-2">{groupName} · {groupItems.reduce((a,e)=>a+doneSet(e.id).size,0)}/{groupItems.length*allSteps.length} etapas concluídas</p>{groupItems.map((enrollment) => {
-                      const done = doneSet(enrollment.id);
-                      const nextStep = allSteps.find((s) => !done.has(s.id));
-                      return (
-                        <div key={enrollment.id} className="bg-zinc-950/60 border border-zinc-800 rounded-xl px-3 py-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-zinc-100 truncate">{enrollment.display_name}</p>
-                              <p className="text-[11px] text-zinc-500 truncate">
-                                {enrollment.email || 'sem e-mail'} · próximo passo:{' '}
-                                {nextStep ? nextStep.title : 'trilha concluída 🎉'}
-                              </p>
+                  {[...memberGroups.entries()].sort().map(([groupName,members])=>(
+                    <div key={groupName} className="space-y-2">
+                      <p className="text-xs font-black text-teal-300 pt-2">{groupName} · {members.length} membro(s)</p>
+                      {members.map((m:any)=>{
+                        const ens=memberEnrollments(m); const isOpen=expanded===String(m.id);
+                        return (<div key={m.id} className="bg-zinc-950/60 border border-zinc-800 rounded-xl px-3 py-2.5">
+                          <button className="w-full text-left cursor-pointer" onClick={()=>setExpanded(isOpen?null:String(m.id))}>
+                            <p className="text-sm font-semibold text-zinc-100">{m.full_name} <span className="text-zinc-500">{isOpen?'▾':'▸'}</span></p>
+                            <p className="text-[11px] text-zinc-500">{m.email||'sem e-mail'} · {ens.length?ens.map(e=>{const st=stepsForTrail(e.trail_id);const d=doneSet(e.id).size;
+                              const nx=st.find(x=>!d||!doneSet(e.id).has(x.id));const trail=data.trails.find(t=>t.id===e.trail_id);
+                              return `${trail?.name||'Trilha'}: ${d}/${st.length} etapas — ${st.length?Math.round(d/st.length*100):0}%${nx?` · próximo: ${nx.title}`:' · concluída 🎉'}`;}).join(' | '):'Nenhuma trilha atribuída a este membro'}</p>
+                          </button>
+                          {isOpen && <div className="mt-3 space-y-3">
+                            {ens.map(e=>{const st=stepsForTrail(e.trail_id);const done=doneSet(e.id);const trail=data.trails.find(t=>t.id===e.trail_id);
+                              return (<div key={e.id} className="border border-zinc-800 rounded-xl p-3">
+                                <div className="flex justify-between gap-2"><p className="text-sm font-bold text-white">{trail?.name} · {done.size}/{st.length} — {st.length?Math.round(done.size/st.length*100):0}%</p>
+                                <button className="text-zinc-500 hover:text-red-400 cursor-pointer" disabled={busy} title="Remover esta trilha"
+                                  onClick={()=>{if(confirm(`Remover ${m.full_name} de ${trail?.name}?`))run(()=>TrailsService.removeEnrollment(e.id));}}><Trash2 className="w-4 h-4"/></button></div>
+                                <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden mt-2"><div className="h-full bg-teal-500" style={{width:`${st.length?done.size/st.length*100:0}%`}}/></div>
+                                <div className="mt-2 space-y-1.5">{st.map((step,idx)=>{const isDone=done.has(step.id);
+                                  const prog=(data.progress||[]).find(x=>x.enrollment_id===e.id&&x.step_id===step.id);
+                                  return (<label key={step.id} className="flex items-start gap-2.5 bg-zinc-900/70 border border-zinc-800 rounded-lg px-2.5 py-2 cursor-pointer">
+                                    <input type="checkbox" className="mt-0.5 w-4 h-4 shrink-0" checked={isDone} disabled={busy}
+                                      onChange={()=>run(()=>TrailsService.setStepDone(e.id,step.id,!isDone,currentUser.email))}/>
+                                    <span className={`text-sm ${isDone?'text-zinc-500 line-through':'text-zinc-100'}`}>{idx+1}. {step.title}
+                                      <span className="block text-[11px] text-zinc-500 no-underline">{step.stageName}{isDone&&prog?` · concluída em ${new Date(prog.completed_at).toLocaleDateString('pt-BR')}`:' · pendente'}</span></span>
+                                  </label>);})}</div>
+                              </div>);})}
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <select className={inputCls} value={assignTrail[m.id]||selected.id}
+                                onChange={ev=>setAssignTrail({...assignTrail,[m.id]:ev.target.value})}>
+                                {data.trails.filter(t=>!ens.some(e=>e.trail_id===t.id)).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+                              </select>
+                              <button className={`${btnPrimary} shrink-0`} disabled={busy||!data.trails.some(t=>!ens.some(e=>e.trail_id===t.id))}
+                                onClick={()=>run(()=>TrailsService.enroll(assignTrail[m.id]||selected.id,m.full_name,m.email||undefined,m.id))}>+ Atribuir trilha</button>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-teal-300">{percent(enrollment.id)}%</span>
-                              <button
-                                className="text-zinc-500 hover:text-red-400 cursor-pointer"
-                                title="Remover participante"
-                                disabled={busy}
-                                onClick={() => {
-                                  if (confirm(`Remover ${enrollment.display_name} da trilha?`))
-                                    run(() => TrailsService.removeEnrollment(enrollment.id));
-                                }}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden mt-2">
-                            <div
-                              className="h-full bg-teal-500"
-                              style={{ width: `${percent(enrollment.id)}%` }}
-                            />
-                          </div>
-                          <div className="flex flex-wrap gap-1.5 mt-2.5">
-                            {allSteps.map((step, idx) => {
-                              const isDone = done.has(step.id);
-                              return (
-                                <button
-                                  key={step.id}
-                                  disabled={busy}
-                                  title={`${step.title} — ${isDone ? 'concluído (clique para desmarcar)' : 'clique para concluir'}`}
-                                  onClick={() =>
-                                    run(() =>
-                                      TrailsService.setStepDone(enrollment.id, step.id, !isDone, currentUser.email)
-                                    )
-                                  }
-                                  className={`w-7 h-7 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                                    isDone
-                                      ? 'bg-teal-600 text-white'
-                                      : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
-                                  }`}
-                                >
-                                  {idx + 1}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}</div>))}
-                    {visibleEnrollments.length === 0 && (
-                      <p className="text-sm text-zinc-500">Nenhum participante ainda. Adicione acima.</p>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <p className="text-sm text-zinc-500">
-                  Só a equipe responsável e a liderança acompanham os participantes desta trilha.
-                </p>
-              )}
+                          </div>}
+                          {!isOpen && ens.length===0 && <button className={`${btnPrimary} mt-2`} disabled={busy}
+                            onClick={()=>{setExpanded(String(m.id));}}>+ Atribuir trilha</button>}
+                        </div>);})}
+                    </div>))}
+                  {visibleMembers.length===0 && <p className="text-sm text-zinc-500">Nenhum membro no seu escopo com esses filtros.</p>}
+              </>) : <p className="text-sm text-zinc-500">Só a liderança acompanha os participantes.</p>}
             </div>
           )}
 
