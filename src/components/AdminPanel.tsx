@@ -349,7 +349,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <span>Aparência</span>
               </button>
             )}
-            {canAccessIntegracoes && (
+            {canAccessIntegracoes && (<>
               <button
                 onClick={() => setActiveModule('integracoes')}
                 className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
@@ -372,7 +372,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <FolderGit2 className="w-4 h-4" />
                 <span>Ajustes inChurch</span>
               </button>
-            )}
+            </>)}
 
           </nav>
         </div>
