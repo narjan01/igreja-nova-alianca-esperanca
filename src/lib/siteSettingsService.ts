@@ -70,7 +70,8 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   if (!supabase) return cachedSettings();
   const { data, error } = await supabase.from('site_settings').select('value').eq('key', 'front').maybeSingle();
   if (error || !data) return cachedSettings();
-  const merged = { ...DEFAULT_SETTINGS, ...(data.value as Partial<SiteSettings>) };
+  const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+  const merged = { ...DEFAULT_SETTINGS, ...(parsed as Partial<SiteSettings>) };
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(merged)); } catch { /* ignore */ }
   return merged;
 }
