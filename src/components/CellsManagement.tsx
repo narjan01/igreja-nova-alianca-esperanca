@@ -2,6 +2,9 @@ import { SkeletonCards } from './Skeleton';
 import React, { useState, useEffect } from 'react';
 import { ChurchCell, AuthUser } from '../types';
 import { ChurchDataService } from '../lib/churchDataService';
+import { getSupabase } from '../lib/supabase';
+import { TrailsManagement } from './TrailsManagement';
+import { CellReports } from './CellReports';
 import {
   Users,
   Home,
@@ -25,6 +28,15 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [roster, setRoster] = useState<{ cell_id: number; display_name: string; role: string }[]>([]);
+  const [detail, setDetail] = useState<ChurchCell|null>(null);
+  const [detailTab, setDetailTab] = useState<'dados'|'membros'|'trilhas'|'relatorios'>('dados');
+  const [editName, setEditName] = useState(''); const [bannerPreview,setBannerPreview]=useState<string|null>(null);
+  const [notice,setNotice]=useState<string|null>(null); const [pendingReports,setPendingReports]=useState<any[]>([]);
+  const [newMember,setNewMember]=useState('');
+  const queueSync=async(cellId:number,kind:string,payload:any)=>{
+    const sb=getSupabase(); if(!sb)return;
+    await sb.from('cell_sync_queue').insert({cell_id:cellId,kind,payload,created_by:currentUser?.email});
+  };
 
   useEffect(() => {
     loadCells();
@@ -44,7 +56,7 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
   const supervisorCells = cells;
 
   // Obter categorias únicas
-  const categories = ['all', ...Array.from(new Set(supervisorCells.map((c) => c.category).filter(Boolean)))];
+  const categories = ['all', ...Array.from(new Set(supervisorCells.map((c) => c.network||c.category).filter(Boolean)))];
 
   const filteredCells = supervisorCells.filter((c) => {
     const matchesSearch =
@@ -53,7 +65,7 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
       (c.leaders && c.leaders.some((l) => l.name.toLowerCase().includes(search.toLowerCase())));
 
     if (!matchesSearch) return false;
-    if (activeCategory !== 'all' && c.category !== activeCategory) return false;
+    if (activeCategory !== 'all' && (c.network||c.category) !== activeCategory) return false;
 
     return true;
   });
@@ -177,9 +189,9 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
               <div>
                 {/* Header da Célula com Imagem ou Gradiente */}
                 <div className="h-32 bg-zinc-800 relative overflow-hidden">
-                  {cell.image ? (
+                  {(cell as any).banner_url||cell.image ? (
                     <img
-                      src={cell.image}
+                      src={(cell as any).banner_url||cell.image}
                       alt={cell.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                     />
@@ -190,9 +202,9 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent"></div>
                   
-                  {cell.category && (
+                  {(cell.network||cell.category) && (
                     <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-zinc-900/90 backdrop-blur-md text-amber-300 border border-amber-500/30 text-[10px] font-bold">
-                      {cell.category}
+                      {cell.network||cell.category}
                     </span>
                   )}
                   
@@ -301,7 +313,11 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
               </div>
 
               {/* Botão de Localização no Google Maps */}
-              <div className="p-4 bg-zinc-950/60 border-t border-zinc-800">
+              <div className="p-4 bg-zinc-950/60 border-t border-zinc-800 space-y-2">
+                <button onClick={()=>{setDetail(cell);setEditName(cell.name);setDetailTab('dados');setNotice(null);
+                  getSupabase()?.from('cell_reports').select('*').eq('cell_id',cell.id).in('status',['pendente','atrasado']).order('report_date')
+                    .then(({data})=>setPendingReports(data||[]));}}
+                  className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold cursor-pointer">Gerenciar célula</button>
                 <button
                   onClick={() => openGoogleMaps(cell)}
                   className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white text-xs font-bold transition flex items-center justify-center gap-2 border border-zinc-700 cursor-pointer"
@@ -315,6 +331,69 @@ export const CellsManagement: React.FC<CellsManagementProps> = ({ onBack, curren
           ))}
         </div>
       )}
+
+      {detail && currentUser && (
+        <div className="fixed inset-0 bg-black/70 z-50 overflow-y-auto p-3 sm:p-6" onClick={()=>setDetail(null)}>
+          <div className="max-w-4xl mx-auto bg-zinc-900 border border-zinc-800 rounded-3xl p-4 sm:p-6 space-y-4" onClick={e=>e.stopPropagation()}>
+            <div className="flex justify-between gap-3"><div>
+              <h3 className="text-lg font-black text-white">{detail.name}</h3>
+              <p className="text-xs text-teal-300">{detail.network||detail.category||''}</p></div>
+              <button className="text-zinc-400 cursor-pointer" onClick={()=>setDetail(null)}>✕</button></div>
+            <div className="flex flex-wrap gap-1.5">
+              {([['dados','Dados & Banner'],['membros','Membros'],['trilhas','Trilhas'],['relatorios','Relatórios']] as const).map(([t,label])=>(
+                <button key={t} onClick={()=>setDetailTab(t)} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${detailTab===t?'bg-teal-600 text-white':'bg-zinc-800 text-zinc-400'}`}>{label}</button>))}
+            </div>
+            {notice && <p className="text-sm text-amber-200 bg-amber-950/40 border border-amber-900 rounded-xl px-3 py-2">{notice}</p>}
+            {detailTab==='dados' && <div className="space-y-3">
+              <label className="block text-xs font-bold text-zinc-400">Nome da célula</label>
+              <div className="flex gap-2"><input className="flex-1 rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-sm text-white" value={editName} onChange={e=>setEditName(e.target.value)}/>
+              <button className="px-4 rounded-xl bg-teal-600 text-white text-sm font-bold cursor-pointer" onClick={async()=>{
+                const sb=getSupabase(); if(!sb)return;
+                const {error}=await sb.from('cells').update({name:editName}).eq('id',detail.id);
+                if(error){setNotice(error.message);return;}
+                await queueSync(Number(detail.id),'cell_name',{name:editName});
+                setNotice('Nome salvo no site e marcado como pendente de sincronização com a inChurch (API de células é somente leitura).'); loadCells();
+              }}>Salvar</button></div>
+              <label className="block text-xs font-bold text-zinc-400">Banner (JPG/PNG/WebP, até 5MB, recomendado 1200×630)</label>
+              {(bannerPreview||(detail as any).banner_url||detail.image) && <img src={bannerPreview||(detail as any).banner_url||detail.image} className="w-full aspect-[1200/630] object-cover rounded-2xl"/>}
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="text-sm text-zinc-300" onChange={async e=>{
+                const f=e.target.files?.[0]; if(!f)return;
+                if(f.size>5*1024*1024){setNotice('Banner acima de 5MB.');return;}
+                setBannerPreview(URL.createObjectURL(f));
+                const sb=getSupabase(); if(!sb)return;
+                const path=`celula-${detail.id}-${Date.now()}.${f.name.split('.').pop()}`;
+                const up=await sb.storage.from('site-media').upload(path,f);
+                if(up.error){setNotice(up.error.message);return;}
+                const url=sb.storage.from('site-media').getPublicUrl(path).data.publicUrl;
+                await sb.from('cells').update({banner_url:url}).eq('id',detail.id);
+                await queueSync(Number(detail.id),'cell_banner',{banner_url:url});
+                setNotice('Banner salvo no site e pendente de sincronização com a inChurch.'); loadCells();
+              }}/>
+            </div>}
+            {detailTab==='membros' && <div className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">{roster.filter(r=>r.cell_id===detail.id).map((r,i)=>(
+                <span key={i} className="text-xs bg-zinc-950 border border-zinc-800 text-zinc-200 px-2.5 py-1 rounded-full">{r.display_name} · {r.role}</span>))}</div>
+              <div className="flex gap-2"><input className="flex-1 rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-sm text-white" placeholder="Nome do novo membro" value={newMember} onChange={e=>setNewMember(e.target.value)}/>
+              <button className="px-4 rounded-xl bg-teal-600 text-white text-sm font-bold cursor-pointer" disabled={!newMember.trim()} onClick={async()=>{
+                const sb=getSupabase(); if(!sb)return;
+                const {error}=await sb.from('cell_roster').insert({cell_id:detail.id,display_name:newMember.trim(),role:'member'});
+                if(error){setNotice(error.message);return;}
+                await queueSync(Number(detail.id),'member_add',{name:newMember.trim()}); setNewMember('');
+                setNotice('Membro adicionado no site e pendente de sincronização com a inChurch.'); loadCells();
+              }}>Adicionar</button></div>
+              <p className="text-xs text-zinc-500">A lista oficial vem da inChurch a cada sincronização; alterações aqui ficam na fila pendente até a API permitir escrita.</p>
+            </div>}
+            {detailTab==='trilhas' && <TrailsManagement currentUser={currentUser}/>}
+            {detailTab==='relatorios' && <div className="space-y-3">
+              <div className="bg-zinc-950/60 border border-zinc-800 rounded-xl p-3">
+                <p className="text-sm font-black text-white">Relatórios Pendentes ({pendingReports.length})</p>
+                {pendingReports.length?pendingReports.map((r:any)=><p key={r.id} className="text-xs text-amber-300 mt-1">{new Date(r.report_date+'T12:00:00').toLocaleDateString('pt-BR')} · {r.status} (inChurch)</p>)
+                :<p className="text-xs text-zinc-500 mt-1">Nenhum relatório pendente registrado.</p>}
+              </div>
+              <CellReports cell={{id:detail.id,name:detail.name,network:detail.network||detail.category||'',isLeader:true,weekdays:detail.weekdays||[],leaders:detail.leaders||[],address:detail.address||'',members:[]} as any} userEmail={currentUser.email}/>
+            </div>}
+          </div>
+        </div>)}
     </div>
   );
 };
