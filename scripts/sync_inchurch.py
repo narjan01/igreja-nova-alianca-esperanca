@@ -193,6 +193,15 @@ def sync_cells():
     print(f"Total de células obtidas na inChurch: {len(all_cells)}")
     
     network_map = fetch_network_map()
+    # API não entrega rede: preserva network já gravado (não apagar com null)
+    try:
+        req_old = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/cells?select=id,network", headers=supabase_headers)
+        with urllib.request.urlopen(req_old, timeout=30) as resp:
+            for row in json.loads(resp.read().decode('utf-8')):
+                if row.get('network') and row.get('id') not in network_map:
+                    network_map[row['id']] = row['network']
+    except Exception as e:
+        print(f"Aviso: não foi possível ler redes existentes: {e}")
     cells_to_upsert = []
     for c in all_cells:
         loc = c.get("location") or {}
