@@ -237,7 +237,7 @@ export const Consolidations: React.FC<{ currentUser: { role: string; email: stri
                     )}
                     {i.kind === 'Consolidação' && (
                       <div>
-                        <div className="flex justify-between text-[10px] text-zinc-500"><span>Etapa {i.step}/12</span><span>{Math.round(i.step / 12 * 100)}%</span></div>
+                        <div className="flex justify-between text-[10px] text-zinc-500"><span>Etapa {i.step}/12{i.satisfaction ? ` · Satisfação ${['','😠','😕','😐','😊','🤩'][i.satisfaction]} ${i.satisfaction}/5` : ''}</span><span>{Math.round(i.step / 12 * 100)}%</span></div>
                         <div className="h-2 bg-zinc-800 rounded-full overflow-hidden mt-1"><div className="h-full bg-indigo-500" style={{ width: `${i.step / 12 * 100}%` }} /></div>
                       </div>
                     )}
