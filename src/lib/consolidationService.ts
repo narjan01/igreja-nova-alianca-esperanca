@@ -3,7 +3,7 @@ import { getSupabase } from './supabase';
 export interface Consolidation {
   id: string; cell_id: number; cell_name: string; kind: string;
   consolidator: string; integrated: string; step: number; record_date: string | null;
-  consolidator_member_ids?: number[]; integrated_member_ids?: number[]; photo_url?: string | null;
+  consolidator_member_ids?: number[]; integrated_member_ids?: number[]; photo_url?: string | null; satisfaction?: number | null; satisfaction_comment?: string | null;
 }
 export interface ConsolidationAgenda {
   id: string; consolidation_id: string | null; cell_id: number; cell_name: string;
@@ -53,6 +53,7 @@ export const consolidationService = {
         integrated: c.integrated, consolidator: c.consolidator, step: c.step, meeting_date: c.record_date,
       });
       await log({ ...c, id: data.id }, 'INSERÇÃO');
+      s.functions.invoke('consolidation-email', { body: { id: data.id } }).catch(() => {});
     }
   },
   async remove(c: Consolidation) {

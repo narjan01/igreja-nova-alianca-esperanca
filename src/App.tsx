@@ -23,7 +23,39 @@ import {
   LogOut
 } from 'lucide-react';
 
+function RatingScreen() {
+  const q = new URLSearchParams(location.search);
+  const [msg, setMsg] = useState('Registrando sua avaliação...');
+  const [comment, setComment] = useState('');
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    fetch('https://yzfklvqyveugjlbissmq.supabase.co/functions/v1/consolidation-email', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'rate', id: q.get('avaliar'), nota: Number(q.get('nota')), token: q.get('token') }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) setMsg('Link inválido ou expirado.');
+      else if (d.already) { setMsg('Você já respondeu esta pesquisa. Obrigado! Que Deus abençoe você.'); setDone(true); }
+      else setMsg('Obrigado pelo seu feedback! Que Deus abençoe você.');
+    }).catch(() => setMsg('Não foi possível registrar agora. Tente de novo pelo link do e-mail.'));
+  }, []);
+  const sendComment = async () => {
+    await fetch('https://yzfklvqyveugjlbissmq.supabase.co/functions/v1/consolidation-email', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'comment', id: q.get('avaliar'), token: q.get('token'), comment }),
+    }).catch(() => {});
+    setDone(true); setMsg('Obrigado pelo seu feedback! Que Deus abençoe você.');
+  };
+  return (<div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center p-6"><div className="max-w-md w-full text-center space-y-4">
+    <div className="text-6xl">{['','😠','😕','😐','😊','🤩'][Number(q.get('nota'))] || '🙏'}</div>
+    <h1 className="text-xl font-black">{msg}</h1>
+    {!done && <><textarea value={comment} onChange={e => setComment(e.target.value)} placeholder="Quer escrever algo mais? (opcional)" className="w-full rounded-xl bg-zinc-900 border border-zinc-800 p-3 text-sm" rows={3} />
+    <button onClick={sendComment} className="w-full py-3 rounded-xl bg-blue-600 font-bold">Enviar comentário</button></>}
+    <a href="/" className="block text-sky-400 text-sm">Ir para o site da Nova Aliança Esperança</a>
+  </div></div>);
+}
+
 export default function App() {
+  if (new URLSearchParams(location.search).get('avaliar')) return <RatingScreen />;
   const [viewMode, setViewMode] = useState<'church' | 'login' | 'admin' | 'louvor'>('church');
   const [activeTab, setActiveTab] = useState<'financeiro' | 'confra' | 'agenda' | 'github'>('financeiro');
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
