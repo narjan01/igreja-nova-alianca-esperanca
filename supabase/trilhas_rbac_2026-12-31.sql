@@ -27,3 +27,6 @@ create policy progress_select on public.trail_progress for select using (exists(
 create policy progress_write on public.trail_progress for all using (exists(select 1 from public.trail_enrollments e where e.id=enrollment_id and public.can_manage_trail_enrollment(e.member_id,e.email)))
  with check (exists(select 1 from public.trail_enrollments e where e.id=enrollment_id and public.can_manage_trail_enrollment(e.member_id,e.email)));
 notify pgrst,'reload schema';
+-- Etapas independentes fora de ordem:
+drop trigger if exists trg_trail_sequential on public.trail_progress;
+update public.trails set sequential=false;
