@@ -65,6 +65,16 @@ export interface TrailsData {
 const empty: TrailsData = { trails: [], stages: [], steps: [], enrollments: [], progress: [] };
 
 export class TrailsService {
+  static async loadScope() {
+    const supabase = getSupabase(); if (!supabase) return { cells: [] as any[], roster: [] as any[], members: [] as any[] };
+    const [cells, roster, members] = await Promise.all([
+      supabase.from('cells').select('id,name,network,category'),
+      supabase.from('cell_roster').select('cell_id,member_id,display_name'),
+      supabase.from('members').select('id,full_name,email,photo'),
+    ]);
+    return { cells: cells.data || [], roster: roster.data || [], members: members.data || [] };
+  }
+
   static async loadAll(): Promise<{ data: TrailsData; error?: string }> {
     const supabase = getSupabase();
     if (!supabase) return { data: empty, error: 'Supabase não configurado.' };
@@ -168,14 +178,15 @@ export class TrailsService {
   static async enroll(
     trailId: string,
     displayName: string,
-    email?: string
+    email?: string,
+    memberId?: number
   ): Promise<string | null> {
     const supabase = getSupabase();
     if (!supabase) return 'Supabase não configurado.';
     const { error } = await supabase.from('trail_enrollments').insert({
       trail_id: trailId,
       display_name: displayName,
-      email: email ? email.trim().toLowerCase() : null,
+      email: email ? email.trim().toLowerCase() : null, member_id: memberId ?? null,
     });
     return error ? error.message : null;
   }

@@ -60,8 +60,13 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
   const [stepForms, setStepForms] = useState<Record<string, { title: string; type: TrailContentType; url: string }>>({});
   const [enrollForm, setEnrollForm] = useState({ name: '', email: '' });
   const [teamEdit, setTeamEdit] = useState<string | null>(null);
+  const [scope, setScope] = useState<{cells:any[];roster:any[];members:any[]}>({cells:[],roster:[],members:[]});
+  const [assignId, setAssignId] = useState('');
+  const [filterNet, setFilterNet] = useState(''); const [filterCell, setFilterCell] = useState(''); const [search, setSearch] = useState('');
 
-  const isAdminOrPastor = currentUser.role === 'admin' || currentUser.role === 'pastor';
+  const isAdmin = currentUser.role === 'admin';
+  const isAdminOrPastor = isAdmin || currentUser.role === 'pastor';
+  const isLeadership = ['admin','pastor','supervisor','leader'].includes(currentUser.role);
   const myEmail = currentUser.email.toLowerCase();
 
   const load = async () => {
@@ -72,7 +77,7 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
   };
 
   useEffect(() => {
-    load();
+    load(); TrailsService.loadScope().then(setScope);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -90,9 +95,7 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
   };
 
   const selected: Trail | undefined = data?.trails.find((t) => t.id === selectedId);
-  const canManage = Boolean(
-    selected && (isAdminOrPastor || (selected.team_emails || []).some((e) => e.toLowerCase() === myEmail))
-  );
+const canManage = isLeadership;
 
   const stages = useMemo(
     () => (data?.stages || []).filter((s) => s.trail_id === selectedId).sort((a, b) => a.position - b.position),
@@ -118,6 +121,22 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
     (e) => percent(e.id) < 100 && Date.now() - lastActivity(e.id, e.enrolled_at) > 14 * 24 * 3600 * 1000
   );
 
+  const cellOfMember = (memberId:number|null,email:string|null) => {
+    const m = scope.members.find((x:any)=>x.id===memberId || (email && (x.email||'').toLowerCase()===email.toLowerCase()));
+    const r = m && scope.roster.find((x:any)=>x.member_id===m.id);
+    const c = r && scope.cells.find((x:any)=>x.id===r.cell_id);
+    return c ? { cellId:c.id, cellName:c.name, network:c.network||c.category||'Sem rede' } : { cellId:0, cellName:'Sem célula', network:'Sem rede' };
+  };
+  const scopeMembers = scope.roster.filter((r:any)=>r.member_id).map((r:any)=>{
+    const m=scope.members.find((x:any)=>x.id===r.member_id); const c=scope.cells.find((x:any)=>x.id===r.cell_id);
+    return m?{...m,cellName:c?.name||''}:null;}).filter(Boolean)
+    .filter((m:any,i:number,a:any[])=>a.findIndex(x=>x.id===m.id)===i).sort((a:any,b:any)=>a.full_name.localeCompare(b.full_name));
+  const networks=[...new Set(scope.cells.map((c:any)=>c.network||c.category).filter(Boolean))] as string[];
+  const visibleEnrollments=enrollments.filter(e=>{const g=cellOfMember(e.member_id,e.email);
+    return (!search||e.display_name.toLowerCase().includes(search.toLowerCase()))&&(!filterNet||g.network===filterNet)&&(!filterCell||String(g.cellId)===filterCell);});
+  const groups=new Map<string,typeof visibleEnrollments>();
+  visibleEnrollments.forEach(e=>{const g=cellOfMember(e.member_id,e.email);const k=`${g.network} › ${g.cellName}`;
+    groups.set(k,[...(groups.get(k)||[]),e]);});
   if (!data) return <SkeletonCards label="Carregando suas trilhas…" />;
 
   return (
@@ -131,7 +150,7 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
             Jornadas de integração, discipulado e liderança — nativas do site, sem custo de módulo.
           </p>
         </div>
-        {isAdminOrPastor && (
+        {isAdmin && (
           <button className={btnPrimary} onClick={() => setShowNewTrail((v) => !v)}>
             <Plus className="w-4 h-4 inline -mt-0.5" /> Nova trilha
           </button>
@@ -145,7 +164,7 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
         </div>
       )}
 
-      {showNewTrail && isAdminOrPastor && (
+      {showNewTrail && isAdmin && (
         <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-3">
           <input
             className={inputCls}
@@ -258,7 +277,7 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-white font-black">{selected.name}</h3>
             <div className="flex gap-1.5">
-              {(['visao', 'participantes', 'estrutura'] as const).map((t) => (
+              {(['visao', ...(isLeadership ? ['participantes' as const] : []), ...(isAdmin ? ['estrutura' as const] : [])] as const).map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
@@ -275,15 +294,8 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
           {/* VISÃO: passos + meu progresso / inscrição */}
           {tab === 'visao' && (
             <div className="space-y-5">
-              {!myEnrollment && selected.is_active && !selected.is_private && (
-                <button
-                  className={btnPrimary}
-                  disabled={busy}
-                  onClick={() => run(() => TrailsService.enroll(selected.id, currentUser.name, currentUser.email))}
-                >
-                  Quero participar desta trilha
-                </button>
-              )}
+{!isLeadership && <p className="text-sm text-teal-200 bg-teal-950/40 border border-teal-900 rounded-xl px-3 py-2">Seu progresso é atualizado pela sua liderança.</p>}
+              {!myEnrollment && <p className="text-sm text-zinc-500">Você ainda não foi atribuído(a) a esta trilha. Fale com a liderança da sua célula.</p>}
               {myEnrollment && (
                 <div>
                   <div className="flex justify-between text-xs text-zinc-400 mb-1">
@@ -308,8 +320,8 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
                         >
                           <button
                             className="mt-0.5 shrink-0 cursor-pointer disabled:cursor-default"
-                            disabled={!myEnrollment || busy}
-                            title={myEnrollment ? (done ? 'Desmarcar' : 'Marcar como concluído') : 'Inscreva-se para marcar'}
+                            disabled={!myEnrollment || busy || !isLeadership}
+                            title={!isLeadership ? 'Seu progresso é atualizado pela sua liderança' : myEnrollment ? (done ? 'Desmarcar' : 'Marcar como concluído') : 'Sem atribuição'}
                             onClick={() =>
                               myEnrollment &&
                               run(() =>
@@ -376,34 +388,23 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      className={inputCls}
-                      placeholder="Nome do participante"
-                      value={enrollForm.name}
-                      onChange={(e) => setEnrollForm({ ...enrollForm, name: e.target.value })}
-                    />
-                    <input
-                      className={inputCls}
-                      placeholder="E-mail (para ele ver no painel)"
-                      value={enrollForm.email}
-                      onChange={(e) => setEnrollForm({ ...enrollForm, email: e.target.value })}
-                    />
-                    <button
-                      className={`${btnPrimary} shrink-0`}
-                      disabled={busy || !enrollForm.name.trim()}
-                      onClick={async () => {
-                        const ok = await run(() =>
-                          TrailsService.enroll(selected.id, enrollForm.name.trim(), enrollForm.email.trim() || undefined)
-                        );
-                        if (ok) setEnrollForm({ name: '', email: '' });
-                      }}
-                    >
-                      Adicionar
-                    </button>
+                    <select className={inputCls} value={assignId} onChange={(e)=>setAssignId(e.target.value)}>
+                      <option value="">+ Atribuir trilha — escolher membro do meu escopo</option>
+                      {scopeMembers.map((m:any)=><option key={m.id} value={m.id}>{m.full_name} · {m.cellName}</option>)}
+                    </select>
+                    <button className={`${btnPrimary} shrink-0`} disabled={busy||!assignId} onClick={async()=>{
+                      const m=scopeMembers.find((x:any)=>String(x.id)===assignId); if(!m) return;
+                      const ok=await run(()=>TrailsService.enroll(selected.id,m.full_name,m.email||undefined,m.id));
+                      if(ok) setAssignId('');
+                    }}>+ Atribuir trilha</button>
                   </div>
-
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input className={inputCls} placeholder="Buscar por nome" value={search} onChange={e=>setSearch(e.target.value)} />
+                    <select className={inputCls} value={filterNet} onChange={e=>setFilterNet(e.target.value)}><option value="">Todas as redes</option>{networks.map(n=><option key={n}>{n}</option>)}</select>
+                    <select className={inputCls} value={filterCell} onChange={e=>setFilterCell(e.target.value)}><option value="">Todas as células</option>{scope.cells.map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+                  </div>
                   <div className="space-y-2">
-                    {enrollments.map((enrollment) => {
+                    {[...groups.entries()].sort().map(([groupName,groupItems])=>(<div key={groupName} className="space-y-2"><p className="text-xs font-black text-teal-300 pt-2">{groupName} · {groupItems.reduce((a,e)=>a+doneSet(e.id).size,0)}/{groupItems.length*allSteps.length} etapas concluídas</p>{groupItems.map((enrollment) => {
                       const done = doneSet(enrollment.id);
                       const nextStep = allSteps.find((s) => !done.has(s.id));
                       return (
@@ -463,8 +464,8 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
                           </div>
                         </div>
                       );
-                    })}
-                    {enrollments.length === 0 && (
+                    })}</div>))}
+                    {visibleEnrollments.length === 0 && (
                       <p className="text-sm text-zinc-500">Nenhum participante ainda. Adicione acima.</p>
                     )}
                   </div>
@@ -480,7 +481,7 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
           {/* ESTRUTURA */}
           {tab === 'estrutura' && (
             <div className="space-y-5">
-              {canManage ? (
+              {isAdmin ? (
                 <>
                   <div className="bg-zinc-950/60 border border-zinc-800 rounded-xl p-3 space-y-2">
                     <p className="text-xs font-bold text-zinc-300">Equipe responsável (e-mails)</p>
