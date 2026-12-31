@@ -55,7 +55,7 @@ export const TrailsManagement: React.FC<{ currentUser: AuthUser }> = ({ currentU
 
   // Formulários
   const [showNewTrail, setShowNewTrail] = useState(false);
-  const [newTrail, setNewTrail] = useState({ name: '', description: '', sequential: true, is_private: false, team: '' });
+  const [newTrail, setNewTrail] = useState({ name: '', description: '', sequential: false, is_private: false, team: '' });
   const [newStageName, setNewStageName] = useState('');
   const [stepForms, setStepForms] = useState<Record<string, { title: string; type: TrailContentType; url: string }>>({});
   const [enrollForm, setEnrollForm] = useState({ name: '', email: '' });
@@ -227,7 +227,7 @@ const canManage = isLeadership;
               );
               if (ok) {
                 setShowNewTrail(false);
-                setNewTrail({ name: '', description: '', sequential: true, is_private: false, team: '' });
+                setNewTrail({ name: '', description: '', sequential: false, is_private: false, team: '' });
               }
             }}
           >
@@ -266,7 +266,7 @@ const canManage = isLeadership;
               <div className="flex items-center gap-3 text-[11px] text-zinc-500 mt-2.5">
                 <span className="flex items-center gap-1">
                   {trail.sequential ? <ListOrdered className="w-3.5 h-3.5" /> : <Shuffle className="w-3.5 h-3.5" />}
-                  {trail.sequential ? 'Sequencial' : 'Livre'}
+                  {trail.sequential ? 'Livre' : 'Livre'}
                 </span>
                 <span className="flex items-center gap-1">
                   <Users className="w-3.5 h-3.5" /> {trailEnrollments.length} participante(s)
