@@ -50,8 +50,59 @@ supabase_headers = {
 }
 
 import datetime
+import time
 
 ERRORS = []
+
+
+class SyncFetchError(Exception):
+    """Falha ao buscar na inChurch; a seção é pulada sem derrubar as outras."""
+
+
+def fetch_inchurch_page(url):
+    """GET na inChurch com retry em erro transitório (429/5xx/timeout).
+
+    401/403 não tem retry: é credencial recusada e a mensagem diz onde
+    conferir, para o log do workflow apontar a causa sem traceback.
+    """
+    last = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers=inchurch_headers)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read().decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            body = e.read().decode('utf-8', 'ignore')[:300]
+            if e.code in (401, 403):
+                raise SyncFetchError(
+                    f"inChurch recusou as credenciais (HTTP {e.code}): {body} "
+                    "Confira INCHURCH_API_KEY/INCHURCH_API_SECRET nos segredos "
+                    "do GitHub Actions (cliente site-sync-leitura); se o segredo "
+                    "foi regenerado na inChurch ao liberar permissões, atualize "
+                    "o segredo do GitHub com o valor atual, colando direto no "
+                    "GitHub — nunca pelo chat."
+                ) from e
+            last = SyncFetchError(f"inChurch HTTP {e.code} em {url}: {body}")
+            if e.code != 429 and e.code < 500:
+                raise last from e
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+            last = SyncFetchError(f"inChurch inacessível em {url}: {e}")
+        if attempt < 2:
+            time.sleep(2 * (attempt + 1))
+    raise last
+
+
+def fetch_inchurch_all(url, on_page=None):
+    """Segue a paginação da inChurch e devolve todos os resultados."""
+    results_all = []
+    while url:
+        data = fetch_inchurch_page(url)
+        results = data.get("results", []) if isinstance(data, dict) else data
+        results_all.extend(results)
+        if on_page:
+            on_page(results, len(results_all))
+        url = data.get("next") if isinstance(data, dict) else None
+    return results_all
 
 def _now_iso():
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -102,17 +153,15 @@ def record_sync_status(resource, total, ok=True, message=""):
 
 def sync_events():
     print("\n--- Sincronizando Eventos & Cultos da inChurch ---")
-    url = "https://api.inchurch.com.br/public/v1/event/?limit=100"
-    all_events = []
-    
-    while url:
-        req = urllib.request.Request(url, headers=inchurch_headers)
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-        results = data.get("results", []) if isinstance(data, dict) else data
-        all_events.extend(results)
-        url = data.get("next") if isinstance(data, dict) else None
-        
+    try:
+        all_events = fetch_inchurch_all(
+            "https://api.inchurch.com.br/public/v1/event/?limit=100")
+    except SyncFetchError as e:
+        ERRORS.append(f"events fetch: {e}")
+        print(f"❌ Eventos não sincronizados: {e}")
+        record_sync_status("events", 0, ok=False, message=str(e))
+        return
+
     print(f"Total de eventos obtidos na inChurch: {len(all_events)}")
     
     events_to_upsert = []
@@ -179,17 +228,15 @@ def fetch_network_map():
 
 def sync_cells():
     print("\n--- Sincronizando Células da inChurch ---")
-    url = "https://api.inchurch.com.br/public/v1/cell/?limit=100"
-    all_cells = []
-    
-    while url:
-        req = urllib.request.Request(url, headers=inchurch_headers)
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-        results = data.get("results", []) if isinstance(data, dict) else data
-        all_cells.extend(results)
-        url = data.get("next") if isinstance(data, dict) else None
-        
+    try:
+        all_cells = fetch_inchurch_all(
+            "https://api.inchurch.com.br/public/v1/cell/?limit=100")
+    except SyncFetchError as e:
+        ERRORS.append(f"cells fetch: {e}")
+        print(f"❌ Células não sincronizadas: {e}")
+        record_sync_status("cells", 0, ok=False, message=str(e))
+        return
+
     print(f"Total de células obtidas na inChurch: {len(all_cells)}")
     
     network_map = fetch_network_map()
@@ -207,9 +254,13 @@ def sync_cells():
     try:
         for q in _supabase_get("cell_sync_queue?status=eq.pendente&select=cell_id,kind,payload"):
             pending.setdefault(q["cell_id"],[]).append(q)
+    except Exception as e:
+        print(f"Aviso: não foi possível ler pendentes de Ajustes: {e}")
+    old={}
+    try:
         old={r["id"]:r for r in _supabase_get("cells?select=id,name,banner_url&limit=1000")}
-    except Exception:
-        old={}
+    except Exception as e:
+        print(f"Aviso: não foi possível ler células existentes (nome/banner): {e}")
     cells_to_upsert = []
     for c in all_cells:
         loc = c.get("location") or {}
@@ -247,18 +298,17 @@ def sync_cells():
 
 def sync_members():
     print("\n--- Sincronizando Membros da inChurch ---")
-    url = "https://api.inchurch.com.br/public/v1/people/?limit=100&offset=0"
-    all_members = []
-    
-    while url:
-        req = urllib.request.Request(url, headers=inchurch_headers)
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-        results = data.get("results", []) if isinstance(data, dict) else data
-        all_members.extend(results)
-        print(f"Lote obtido: {len(results)} membros (Total acumulado: {len(all_members)})")
-        url = data.get("next") if isinstance(data, dict) else None
-        
+    try:
+        all_members = fetch_inchurch_all(
+            "https://api.inchurch.com.br/public/v1/people/?limit=100&offset=0",
+            on_page=lambda results, total: print(
+                f"Lote obtido: {len(results)} membros (Total acumulado: {total})"))
+    except SyncFetchError as e:
+        ERRORS.append(f"members fetch: {e}")
+        print(f"❌ Membros não sincronizados: {e}")
+        record_sync_status("members", 0, ok=False, message=str(e))
+        return
+
     print(f"\nTotal final de membros obtidos da inChurch: {len(all_members)}")
     
     batch_size = 50
@@ -350,18 +400,11 @@ def sync_cell_memberships():
     for cell in cells:
         cell_id = cell["id"]
         url = f"https://api.inchurch.com.br/public/v1/cell/{cell_id}/memberships/?limit=1000"
-        rows = []
         try:
-            while url:
-                req = urllib.request.Request(url, headers=inchurch_headers)
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    data = json.loads(resp.read().decode('utf-8'))
-                results = data.get("results", []) if isinstance(data, dict) else data
-                rows.extend(results)
-                url = data.get("next") if isinstance(data, dict) else None
-        except urllib.error.HTTPError as e:
-            ERRORS.append(f"cell_memberships {cell_id}: HTTP {e.code}")
-            print(f"⚠️ {cell.get('name')}: memberships HTTP {e.code}; lista atual preservada.")
+            rows = fetch_inchurch_all(url)
+        except SyncFetchError as e:
+            ERRORS.append(f"cell_memberships {cell_id}: {e}")
+            print(f"⚠️ {cell.get('name')}: memberships falhou ({e}); lista atual preservada.")
             continue
         leader_names = {(l.get("name") or "").strip().lower() for l in (cell.get("leaders") or [])}
         roster = []
@@ -415,10 +458,13 @@ def sync_cell_memberships():
 
 if __name__ == "__main__":
     print("Iniciando sincronização completa inChurch -> Supabase...")
-    sync_events()
-    sync_cells()
-    sync_members()
-    sync_cell_memberships()
+    # Cada seção isolada: uma falha não impede as outras de rodar.
+    for section in (sync_events, sync_cells, sync_members, sync_cell_memberships):
+        try:
+            section()
+        except Exception as e:  # noqa: BLE001 - isolar e seguir para a próxima
+            ERRORS.append(f"{section.__name__}: {type(e).__name__}: {e}")
+            print(f"❌ {section.__name__} falhou: {type(e).__name__}: {e}")
     if ERRORS:
         print("\n❌ Sincronização terminou com erros: " + "; ".join(ERRORS))
         sys.exit(1)
