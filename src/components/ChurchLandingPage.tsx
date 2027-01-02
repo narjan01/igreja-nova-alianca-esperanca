@@ -709,7 +709,7 @@ export const ChurchLandingPage: React.FC<ChurchLandingPageProps> = ({
                   <span>Notícias da Igreja Local (Esperança JP)</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                  Notícias & Vida da Igreja
+                  Notícias
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-400">
                   Fique por dentro das vigílias, culto kids, encontros da juventude e células em João Pessoa.
