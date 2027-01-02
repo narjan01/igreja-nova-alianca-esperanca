@@ -6,6 +6,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { CellsManagement } from './CellsManagement';
 import { Consolidations } from './Consolidations';
 import { SyncAdjustments } from './SyncAdjustments';
+import { NewsManagement } from './NewsManagement';
 import { NetworksManagement } from './NetworksManagement';
 import { EventsManagement } from './EventsManagement';
 import { LouvorPortal } from './LouvorPortal';
@@ -48,7 +49,7 @@ interface AdminPanelProps {
   onLogout: () => void;
 }
 
-type MainModule = 'minha-area' | 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'financeiro' | 'usuarios' | 'aparencia' | 'integracoes' | 'ajustes';
+type MainModule = 'minha-area' | 'igreja' | 'redes' | 'celulas' | 'louvor' | 'trilhas' | 'kids' | 'escalas' | 'financeiro' | 'usuarios' | 'aparencia' | 'integracoes' | 'ajustes' | 'noticias';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   currentUser, 
@@ -118,6 +119,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     financeiro: { title: 'Financeiro', what: 'Entradas, saídas, contas e relatórios da igreja.', tip: 'Comece pelo Resumo do mês; lance em Lançamentos.' },
     usuarios: { title: 'Usuários', what: 'Quem tem acesso ao painel e o que cada pessoa pode ver e fazer.', tip: 'Louvor, Tesoureiro e Kids são permissões extras, à parte do cargo.' },
     aparencia: { title: 'Aparência do site', what: 'Personalize a página inicial: cor, banner, aviso no topo e quais seções aparecem.', tip: 'Salve e recarregue a página inicial para ver o resultado.' },
+    noticias: { title: 'Notícias', what: 'Notícias da página inicial do site.', tip: 'Publique e aparece na home.' },
     ajustes: { title: 'Ajustes inChurch', what: 'Alterações do site aguardando aplicação na inChurch.', tip: 'Exporte e aplique na inChurch, depois marque como aplicado.' },
     integracoes: { title: 'Integrações', what: 'Ligações técnicas do site com inChurch, YouTube e banco de dados.', tip: 'Área técnica — só mexa se souber o que está fazendo.' },
   };
@@ -372,6 +374,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <FolderGit2 className="w-4 h-4" />
                 <span>Ajustes inChurch</span>
               </button>
+<button
+                onClick={() => setActiveModule('noticias')}
+                className={`flex items-center gap-1.5 lg:gap-1 py-3 px-4 lg:px-2 xl:px-3 min-h-11 rounded-xl text-sm lg:text-xs xl:text-[13px] font-bold transition whitespace-nowrap cursor-pointer shrink-0 snap-start ${
+                  activeModule === 'noticias'
+                    ? 'bg-zinc-700 text-white shadow-md'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                }`}
+              >
+                <FolderGit2 className="w-4 h-4" />
+                <span>Notícias</span>
+              </button>
             </>)}
 
           </nav>
@@ -509,6 +522,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </ErrorBoundary>
         )}
 
+        {activeModule === 'noticias' && canAccessIntegracoes && (<ErrorBoundary key={'noticias'} moduleName="Notícias"><NewsManagement/></ErrorBoundary>)}
         {activeModule === 'ajustes' && canAccessIntegracoes && (<ErrorBoundary key={'ajustes'} moduleName="Ajustes"><SyncAdjustments/></ErrorBoundary>)}
         {activeModule === 'integracoes' && canAccessIntegracoes && (
           <ErrorBoundary key={'integracoes'} moduleName="Integrações">
